@@ -21,3 +21,15 @@ jobs:
       - run: cmake --preset release && cmake --build --preset release
       - run: ctest --test-dir build/release --output-on-failure
       - run: build/release/sim -seeds 1000 -refresh -1 -workers 3
+
+  sqlbench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: bench/sqlbench/go.mod
+          cache-dependency-path: bench/sqlbench/go.sum
+      - run: go test ./...
+        working-directory: bench/sqlbench

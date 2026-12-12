@@ -2,11 +2,11 @@
 
 celltnx is a MySQL 8.4 storage engine that runs every transaction at SERIALIZABLE and tracks conflicts per (row, column) cell. It merges rows at commit and lets increments such as `balance = balance + 10` commute, so transactions that share a hot row still commit side by side. Rows live in memory, and [lionturtle](https://github.com/danthegoodman1/lionturtle) stores them durably.
 
-Against InnoDB at SERIALIZABLE in the same server, with every commit synced to disk, celltnx runs a hot account 41 times as fast and TPC-C at one warehouse 7.5 times as fast. Without contention the two tie, because MySQL, the network and the client set the pace.
+Historical runs at 128 clients completed 41× as many hot-account requests and 7.5× as many one-warehouse TPC-C requests per second as InnoDB at SERIALIZABLE in the same server. These rates include CHECK rejections and intentional rollbacks. The [current driver](BENCHMARKS.md#interpreting-the-rates) measures successful commits separately.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/speedup-dark.png">
-  <img src="docs/images/speedup-light.png" alt="celltnx cell+delta over InnoDB SERIALIZABLE, transactions per second at 128 clients with fsync per commit: hot account with 1 ms pauses 92×, hot account 41×, TPC-C at 1 warehouse 7.5×, heavily skewed users 2.3×, TPC-C at 4 warehouses 2.3×, 10 hot accounts 1.9×, uniform transfers 1.1×, mildly skewed users 1.1×.">
+  <img src="docs/images/speedup-light.png" alt="celltnx cell+delta over InnoDB SERIALIZABLE, completed requests per second at 128 clients with fsync per commit: hot account with 1 ms pauses 92×, hot account 41×, TPC-C at 1 warehouse 7.5×, heavily skewed users 2.3×, TPC-C at 4 warehouses 2.3×, 10 hot accounts 1.9×, uniform transfers 1.1×, mildly skewed users 1.1×.">
 </picture>
 
 [BENCHMARKS.md](BENCHMARKS.md) has every result, the profiles and the commands to reproduce them. [DESIGN.md](DESIGN.md#compared-with-innodb) details how celltnx differs from InnoDB.
@@ -17,7 +17,7 @@ Against InnoDB at SERIALIZABLE in the same server, with every commit synced to d
 
 **Cell-level conflicts.** Two transactions on the same row conflict only when one writes a column the other read. TPC-C's NewOrder and Payment update different columns of the same district row, and both commit.
 
-**Commuting increments.** `UPDATE … SET c = c + k` becomes a delta that writes the cell without reading it, when nothing else in the statement reads `c`, so concurrent increments of one balance all commit. CHECK constraints run again on the merged row at commit, so `CHECK (balance >= 0)` still holds.
+**Commuting increments.** In strict mode, eligible integer updates such as `balance = balance + 10` commute. The engine validates column bounds and supported checks such as `CHECK (balance >= 0)` on the merged row. [Delta eligibility](DESIGN.md#column-tracking-and-deltas) describes when an assignment needs a tracked read.
 
 **Serializable without locks.** Transactions read a snapshot, and their reads and writes take no locks. A commit validates every cell it read against later commits under one global lock, held for 4–12 µs. A conflict returns error 1213, `ER_LOCK_DEADLOCK`, which existing retry loops already handle.
 
@@ -29,7 +29,7 @@ Against InnoDB at SERIALIZABLE in the same server, with every commit synced to d
 
 ## Performance
 
-These runs used an EC2 i7i.12xlarge (48 vCPUs, one instance-store NVMe drive with power-loss protection), with InnoDB and celltnx in one MySQL 8.4.13 server and the benchmark client on the same machine. Every commit syncs before it is acknowledged. Transactions per second at 128 clients:
+These runs used an EC2 i7i.12xlarge (48 vCPUs, one instance-store NVMe drive with power-loss protection), with InnoDB and celltnx in one MySQL 8.4.13 server and the benchmark client on the same machine. Every commit syncs before it is acknowledged. The table shows historical completed requests per second at 128 clients.
 
 | Workload | InnoDB SERIALIZABLE | celltnx cell+delta | Speedup |
 |---|--:|--:|--:|
@@ -42,18 +42,18 @@ These runs used an EC2 i7i.12xlarge (48 vCPUs, one instance-store NVMe drive wit
 | Uniform transfers | 72,250 | 77,422 | 1.1× |
 | Users, mild skew (θ=0.5) | 122,287 | 130,639 | 1.1× |
 
-Contention sets the gap. A hot account holds InnoDB under 2,000 transfers a second at every client count, while celltnx merges the balance increments at commit and runs it as fast as uniform transfers. Ledger transfers per second:
+Contention sets the gap. A hot account holds InnoDB under 2,000 transfers a second at every client count, while celltnx merges the balance increments at commit and runs it as fast as uniform transfers. The chart shows completed ledger requests per second.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/scaling-dark.png">
-  <img src="docs/images/scaling-light.png" alt="Ledger transfers per second at 8, 32, 128 and 256 clients with fsync per commit. One hot account: celltnx 9,343, 56,464, 76,395 and 79,375; InnoDB 1,419, 1,417, 1,859 and 1,706. Uniform transfers: celltnx 9,799, 56,230, 77,422 and 79,703; InnoDB 14,827, 52,855, 72,250 and 54,771.">
+  <img src="docs/images/scaling-light.png" alt="Completed ledger requests per second at 8, 32, 128 and 256 clients with fsync per commit. One hot account: celltnx 9,343, 56,464, 76,395 and 79,375; InnoDB 1,419, 1,417, 1,859 and 1,706. Uniform transfers: celltnx 9,799, 56,230, 77,422 and 79,703; InnoDB 14,827, 52,855, 72,250 and 54,771.">
 </picture>
 
-Without contention, the storage engine is not the limit. In a profile of an uncontended 128-client run, celltnx and lionturtle take 5% of the busy CPU. The kernel's loopback networking and thread wake-ups take 39%, MySQL's parser, executor and protocol 35%, and the benchmark client 21%, while half the machine sits idle. Every transaction makes several round trips between the client and MySQL, and those round trips set the pace for both engines. InnoDB commits 8% fewer transactions on 2.4 times the CPU.
+Without contention, the storage engine is not the limit. In a profile of an uncontended 128-client run, celltnx and lionturtle take 5% of the busy CPU. The kernel's loopback networking and thread wake-ups take 39%, MySQL's parser, executor and protocol 35%, and the benchmark client 21%, while half the machine sits idle. Every transaction makes several round trips between the client and MySQL, and those round trips set the pace for both engines. InnoDB completed 8% fewer requests on 2.4 times the CPU.
 
 ### Trade-offs
 
-- **Low concurrency.** Each commit hands off to the store's writer thread and waits to be woken, so at 8 clients InnoDB commits 1.5 to 2.2 times as fast: 14,827 uniform transfers a second at SERIALIZABLE and 21,487 at REPEATABLE READ, against 9,799.
+- **Low concurrency.** Each commit hands off to the store's writer thread and waits to be woken, so at 8 clients InnoDB completed 1.5 to 2.2 times as many requests per second, 14,827 uniform transfers a second at SERIALIZABLE and 21,487 at REPEATABLE READ, against 9,799.
 - **One commit lock.** Every commit validates and installs under one global lock, which caps the ledger near 85,000 transfers a second from 128 clients.
 - **Memory.** Every row stays in memory, so a table must fit in RAM. lionturtle holds the durable copy.
 - **Retries without deltas.** A hot read-modify-write that is neither a delta nor a `FOR UPDATE` read reruns after a conflict at commit. In `row` and `cell` modes, a hot account retries about six times per transfer; at 32 clients without fsync that still runs 3.8 times InnoDB's rate, and a fifteenth of `cell+delta`'s.

@@ -11,6 +11,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"database/sql"
 	"errors"
@@ -71,6 +72,12 @@ func main() {
 	flag.BoolVar(&c.prepare, "prepare", false, "send statements with arguments as server-side prepared statements")
 	flag.StringVar(&c.engine, "engine", "", "storage engine for the created tables, e.g. CELLTNX or InnoDB")
 	flag.Parse()
+	if c.clients < 1 || c.duration <= 0 {
+		fail(errors.New("clients and duration must be positive"))
+	}
+	if c.workload != "tpcc" && c.workload != "users" && c.workload != "ledger" {
+		fail(fmt.Errorf("unknown workload %q", c.workload))
+	}
 
 	db, err := open(*dsn, "", c)
 	if err != nil {
@@ -86,30 +93,57 @@ func main() {
 		fail(err)
 	}
 	r := run(db, c)
-	fmt.Printf("%-14s %-6s clients=%-3d %8.0f commits/s  retries/txn %.2f  p50 %v  p99 %v  errors %d\n",
-		*label, c.workload, c.clients, r.rate, r.retries, r.p50, r.p99, r.errors)
+	fmt.Printf("%-14s %-6s clients=%-3d %8.0f commits/s  %.0f completed/s  retries/request %.2f  request p50 %v  p99 %v\n",
+		*label, c.workload, c.clients, r.rate(r.commits), r.rate(r.completed()), r.retryRate(), r.p50, r.p99)
+	fmt.Printf("elapsed=%s commits=%d rolled_back=%d rejected=%d retries=%d errors=%d\n",
+		r.elapsed, r.commits, r.rolledBack, r.rejected, r.retries, r.errors)
+	if r.errors != 0 || r.completed() == 0 {
+		fail(errors.New("invalid measurement, no results saved"))
+	}
 	if c.audit {
 		if err := audit(db, c, r); err != nil {
 			fail(fmt.Errorf("audit: %w", err))
 		}
-		fmt.Printf("audit: %s data consistent after %d transactions\n", c.workload, r.done)
+		fmt.Printf("audit: %s data consistent after %d commits\n", c.workload, r.commits)
 	}
 	if *csvPath != "" {
-		f, err := os.OpenFile(*csvPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-		if err != nil {
+		if err := appendCSV(*csvPath, *label, c, r); err != nil {
 			fail(err)
 		}
-		if st, _ := f.Stat(); st.Size() == 0 {
-			fmt.Fprintln(f, "system,workload,warehouses,theta,disjoint,clients,think_ms,commits_per_s,retries_per_txn,p50_ms,p99_ms,errors,hot")
-		}
-		hot := "" // ledger only
-		if c.workload == "ledger" {
-			hot = fmt.Sprint(c.hot)
-		}
-		fmt.Fprintf(f, "%s,%s,%d,%.2f,%.2f,%d,%.1f,%.0f,%.3f,%.2f,%.2f,%d,%s\n", *label, c.workload, c.warehouses, c.theta, c.disjoint, c.clients,
-			float64(c.think)/float64(time.Millisecond), r.rate, r.retries, ms(r.p50), ms(r.p99), r.errors, hot)
-		f.Close()
 	}
+}
+
+const header = "system,workload,warehouses,theta,disjoint,clients,think_ms,commits_per_s,retries_per_request,p50_ms,p99_ms,errors,hot,commits,rolled_back,rejected,retries,elapsed_s,completed_per_s"
+
+func appendCSV(path, label string, c config, r result) error {
+	// median.sh reads simple comma-separated fields.
+	if strings.ContainsAny(label, ",\r\n") {
+		return errors.New("CSV label contains a comma or line break")
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	s := bufio.NewScanner(f)
+	if s.Scan() {
+		if s.Text() != header {
+			return fmt.Errorf("%s has a different CSV schema, choose a new file", path)
+		}
+	} else if err := s.Err(); err != nil {
+		return err
+	} else if _, err := fmt.Fprintln(f, header); err != nil {
+		return err
+	}
+	hot := ""
+	if c.workload == "ledger" {
+		hot = fmt.Sprint(c.hot)
+	}
+	_, err = fmt.Fprintf(f, "%s,%s,%d,%.2f,%.2f,%d,%.1f,%.6f,%.3f,%.2f,%.2f,%d,%s,%d,%d,%d,%d,%.9f,%.6f\n",
+		label, c.workload, c.warehouses, c.theta, c.disjoint, c.clients, ms(c.think), r.rate(r.commits),
+		r.retryRate(), ms(r.p50), ms(r.p99), r.errors, hot, r.commits, r.rolledBack, r.rejected, r.retries,
+		r.elapsed.Seconds(), r.rate(r.completed()))
+	return err
 }
 
 func ms(d time.Duration) float64 { return float64(d) / float64(time.Millisecond) }
@@ -263,10 +297,57 @@ func load(db *sql.DB, c config) error {
 // --- running ---
 
 type result struct {
-	rate, retries  float64
-	p50, p99       time.Duration
-	errors         int64
-	done, rejected int64 // transactions finished, and those a CHECK rejected
+	commits, rolledBack, rejected, retries, errors int64
+	elapsed, p50, p99                              time.Duration
+}
+
+func (r result) completed() int64     { return r.commits + r.rolledBack + r.rejected }
+func (r result) rate(n int64) float64 { return float64(n) / r.elapsed.Seconds() }
+func (r result) retryRate() float64   { return float64(r.retries) / float64(max(1, r.completed())) }
+
+type counters struct {
+	commits, rolledBack, rejected, retries, errors atomic.Int64
+}
+
+type outcome int
+
+const (
+	complete outcome = iota
+	retry
+	failed
+)
+
+// Each attempt gets one outcome. Latency spans every attempt of a completed request.
+func (n *counters) record(err error) outcome {
+	switch {
+	case err == nil:
+		n.commits.Add(1)
+	case errors.Is(err, errRollback):
+		n.rolledBack.Add(1)
+	case checkViolation(err):
+		n.rejected.Add(1)
+	case retryable(err):
+		n.retries.Add(1)
+		return retry
+	default:
+		n.errors.Add(1)
+		return failed
+	}
+	return complete
+}
+
+func (n *counters) result(elapsed time.Duration, lats []time.Duration) result {
+	slices.Sort(lats)
+	q := func(p float64) time.Duration {
+		if len(lats) == 0 {
+			return 0
+		}
+		return lats[int(p*float64(len(lats)-1))]
+	}
+	return result{
+		commits: n.commits.Load(), rolledBack: n.rolledBack.Load(), rejected: n.rejected.Load(),
+		retries: n.retries.Load(), errors: n.errors.Load(), elapsed: elapsed, p50: q(0.5), p99: q(0.99),
+	}
 }
 
 // checkViolation reports a CHECK constraint failure (3819), a business
@@ -283,8 +364,9 @@ func retryable(err error) bool {
 }
 
 func run(db *sql.DB, c config) result {
-	deadline := time.Now().Add(c.duration)
-	var commits, retries, errs, rejected atomic.Int64
+	started := time.Now()
+	deadline := started.Add(c.duration)
+	var counts counters
 	var mu sync.Mutex
 	var lats []time.Duration
 	var wg sync.WaitGroup
@@ -305,34 +387,27 @@ func run(db *sql.DB, c config) result {
 			for time.Now().Before(deadline) {
 				start := time.Now()
 				tx := cl.next()
-				ok := false
 				for {
 					err := tx(ctx)
-					if err == nil || errors.Is(err, errRollback) {
-						ok = true
-						break
+					if err != nil {
+						// CHECK can fail just one statement. Finish the transaction
+						// before counting a rejection or retrying on this connection.
+						if _, rb := conn.ExecContext(ctx, "ROLLBACK"); rb != nil {
+							fail(fmt.Errorf("rollback after %v: %w", err, rb))
+						}
 					}
-					if checkViolation(err) {
-						// MySQL fails only the statement; the transaction
-						// must not survive to commit its other statements.
-						conn.ExecContext(ctx, "ROLLBACK")
-						rejected.Add(1)
-						ok = true
-						break
-					}
-					conn.ExecContext(ctx, "ROLLBACK")
-					if !retryable(err) {
-						if errs.Add(1) < 5 {
+					switch counts.record(err) {
+					case retry:
+						time.Sleep(time.Duration(cl.r.IntN(1000)) * time.Microsecond)
+						continue
+					case failed:
+						if counts.errors.Load() <= 4 {
 							fmt.Fprintln(os.Stderr, "error:", err)
 						}
-						break
+					case complete:
+						local = append(local, time.Since(start))
 					}
-					retries.Add(1)
-					time.Sleep(time.Duration(cl.r.IntN(1000)) * time.Microsecond)
-				}
-				if ok {
-					commits.Add(1)
-					local = append(local, time.Since(start))
+					break
 				}
 			}
 			mu.Lock()
@@ -341,21 +416,7 @@ func run(db *sql.DB, c config) result {
 		})
 	}
 	wg.Wait()
-	slices.Sort(lats)
-	q := func(p float64) time.Duration {
-		if len(lats) == 0 {
-			return 0
-		}
-		return lats[int(p*float64(len(lats)-1))]
-	}
-	n := commits.Load()
-	return result{
-		rate:    float64(n) / c.duration.Seconds(),
-		retries: float64(retries.Load()) / max(1, float64(n)),
-		p50:     q(0.5), p99: q(0.99),
-		errors: errs.Load(),
-		done:   n, rejected: rejected.Load(),
-	}
+	return counts.result(time.Since(started), lats)
 }
 
 var errRollback = errors.New("rollback")
@@ -436,9 +497,6 @@ func (cl *client) txn(ctx context.Context, fn func(q func(string, ...any) *sql.R
 	if err := fn(query, exec); err != nil || qerr != nil {
 		if qerr != nil {
 			err = qerr // fn sees a failed query only as a missing result
-		}
-		if errors.Is(err, errRollback) {
-			cl.conn.ExecContext(ctx, "ROLLBACK")
 		}
 		return err
 	}
@@ -602,18 +660,15 @@ type check struct {
 }
 
 func ledgerChecks(r result) []check {
-	checks := []check{
+	return []check{
 		{"negative balances", "SELECT COUNT(*) FROM accounts WHERE balance < 0", 0},
 		{"money created or destroyed", "SELECT SUM(balance) - SUM(opening) FROM accounts", 0},
 		{"balances that differ from the ledger", `SELECT COUNT(*) FROM accounts a
 			LEFT JOIN (SELECT payee AS id, SUM(amount) AS s FROM entries GROUP BY payee) cr ON cr.id = a.id
 			LEFT JOIN (SELECT payer AS id, SUM(amount) AS s FROM entries GROUP BY payer) dr ON dr.id = a.id
 			WHERE a.balance <> a.opening + COALESCE(cr.s, 0) - COALESCE(dr.s, 0)`, 0},
+		{"ledger entries against committed transfers", "SELECT COUNT(*) FROM entries", r.commits},
 	}
-	if r.errors == 0 {
-		checks = append(checks, check{"ledger entries against committed transfers", "SELECT COUNT(*) FROM entries", r.done - r.rejected})
-	}
-	return checks
 }
 
 func (cl *client) newOrder() func(context.Context) error {

@@ -1,18 +1,30 @@
 #!/usr/bin/env bash
-# Summarizes a sqlbench CSV: one line per system and configuration, with
-# the median commits/s over its runs, the median run's retries per
-# transaction and p99 latency, and the spread of commits/s as
-# (max - min) / median.
+# Print the median rate for each configuration and request latency and
+# retries from the lower median run. Historical CSVs counted completions.
 # Usage: bench/median.sh results.csv
 set -euo pipefail
-# A ledger run's hot-account count is the 13th field, absent from older files.
-tail -n +2 "$1" | awk -F, '{ print $0 (NF < 13 ? "," : "") }' | sort -t, -k1,7 -k13,13 -k8,8n | awk -F, '
+export LC_ALL=C
+prefix=system,workload,warehouses,theta,disjoint,clients,think_ms,commits_per_s
+legacy=$prefix,retries_per_txn,p50_ms,p99_ms,errors
+current=$prefix,retries_per_request,p50_ms,p99_ms,errors,hot,commits,rolled_back,rejected,retries,elapsed_s,completed_per_s
+case "$(head -n 1 "$1")" in
+	"$legacy") fields=12; unit=completed/s ;;
+	"$legacy,hot") fields=13; unit=completed/s ;;
+	"$current") fields=19; unit=commits/s ;;
+	*) echo "unknown sqlbench CSV header" >&2; exit 1 ;;
+esac
+# Reject the whole file before printing a partial comparison.
+awk -F, -v fields="$fields" '
+NR > 1 && (NF != fields || $12 != "0" || $8 !~ /^[0-9]+([.][0-9]+)?$/) {
+	print "invalid, mixed or failed sqlbench run at line " NR > "/dev/stderr"; exit 1
+}' "$1"
+tail -n +2 "$1" | awk -F, '{ print $0 (NF < 13 ? "," : "") }' | sort -t, -k1,7 -k13,13 -k8,8n | awk -F, -v unit="$unit" '
 function flush() {
 	if (n == 0) return
 	m = n % 2 ? r[(n + 1) / 2] : (r[n / 2] + r[n / 2 + 1]) / 2
 	shape = wl == "tpcc" ? "wh=" wh : wl == "users" ? "theta=" th " disjoint=" dj : "hot=" hot
-	printf "%-32s %-6s %-26s think=%s clients=%-3s %8.0f commits/s  retries %.2f  p99 %6.2f ms  spread %.0f%%  (n=%d)\n",
-		sys, wl, shape, tk, cl, m, t[int((n + 1) / 2)], p99[int((n + 1) / 2)], (m > 0 ? 100 * (r[n] - r[1]) / m : 0), n
+	printf "%-32s %-6s %-26s think=%s clients=%-3s %8.0f %s  retries/request %.2f  request p99 %6.2f ms  spread %.0f%%  (n=%d)\n",
+		sys, wl, shape, tk, cl, m, unit, t[int((n + 1) / 2)], p99[int((n + 1) / 2)], (m > 0 ? 100 * (r[n] - r[1]) / m : 0), n
 	n = 0
 }
 {

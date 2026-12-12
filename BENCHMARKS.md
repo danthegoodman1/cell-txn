@@ -1,8 +1,16 @@
 # Benchmarks
 
-## Summary
+## Interpreting the rates
 
-Every commit syncs to disk before it is acknowledged. InnoDB runs at SERIALIZABLE, and `celltnx` in its cell+delta mode, storing to lionturtle. EC2 i7i.12xlarge with instance-store NVMe, 128 clients; transactions per second.
+The historical i7i tables, charts and CSVs report completed requests divided by the requested duration. The legacy `commits_per_s` field included ledger overdrafts and intentional NewOrder rollbacks. It also counted requests that finished after the deadline. Those files lack the counts and elapsed time needed to recover exact commit rates.
+
+The current `sqlbench` reports successful commits and completed requests separately. Both rates use elapsed time through the last worker finishing, including retries. A completed request is a commit, an intentional rollback or a CHECK rejection. Retry counts per request and p50/p99 cover this whole population, including backoff. The ledger audit checks the number of persisted entries against the commit counter. Unexpected errors and failed audits stop the run before CSV output.
+
+Use a fresh CSV for current runs. The driver records each outcome count and elapsed seconds. `bench/median.sh` labels historical rates as `completed/s` and current rates as `commits/s`, and rejects mixed schemas and runs with errors.
+
+## Historical summary
+
+Every commit syncs to disk before it is acknowledged. InnoDB runs at SERIALIZABLE, and `celltnx` in its cell+delta mode, storing to lionturtle. EC2 i7i.12xlarge with instance-store NVMe, 128 clients, completed requests per second.
 
 | Workload | InnoDB SERIALIZABLE | celltnx cell+delta | Speedup |
 |---|---|---|---|
@@ -56,7 +64,7 @@ INSERT INTO entries VALUES (?, ?, ?, ?);
 
 ### fsync per commit
 
-Transfers/s.
+Completed requests/s.
 
 | Shape | Clients | InnoDB SERIALIZABLE | row | cell | cell+delta | cell+delta ÷ InnoDB |
 |---|---|---|---|---|---|---|
@@ -73,7 +81,7 @@ At 128 clients and 1 hot, p99 is 147 ms for InnoDB and 5.2 ms for `cell+delta`; 
 
 ### Clients
 
-1 hot account against uniform transfers; transfers/s. InnoDB is SERIALIZABLE.
+1 hot account against uniform transfers; completed requests/s. InnoDB is SERIALIZABLE.
 
 | Clients | InnoDB 1 hot | InnoDB uniform | cell+delta 1 hot | cell+delta uniform | 1 hot: cell+delta ÷ InnoDB |
 |---|---|---|---|---|---|
@@ -90,7 +98,7 @@ InnoDB's three 8-client uniform runs with fsync spread from 10,601 to 22,506; RE
 
 ### No per-commit fsync, 32 clients
 
-Transfers/s.
+Completed requests/s.
 
 | Shape | InnoDB SERIALIZABLE | InnoDB REPEATABLE READ | row | cell | cell+delta | cell+delta ÷ SERIALIZABLE |
 |---|---|---|---|---|---|---|
@@ -100,7 +108,7 @@ Transfers/s.
 | 1 hot, 1 ms pauses | 357 | 363 | 354 (17.6) | 356 (17.5) | **6,814** | 19× |
 | 1 hot, prepared statements | 1,369 | 1,362 | | | **72,605** | 53× |
 
-A hot account costs `cell+delta` nothing: at every client count and both fsync settings, 1 hot runs within 5% of uniform, and within 2% from 32 clients up. InnoDB holds the hot row's lock from its UPDATE until commit, so transfers through one account run one at a time, and pauses inside that window divide throughput directly. Both engines make a commit visible and release its locks before syncing it, so fsync leaves InnoDB's hot row alone: 1,202 transfers/s without it and 1,417 with it at 32 clients.
+A hot account costs `cell+delta` nothing: at every client count and both fsync settings, 1 hot runs within 5% of uniform, and within 2% from 32 clients up. InnoDB holds the hot row's lock from its UPDATE until commit, so transfers through one account run one at a time, and pauses inside that window divide throughput directly. Both engines make a commit visible and release its locks before syncing it, so fsync leaves InnoDB's hot row alone: 1,202 completed requests/s without it and 1,417 with it at 32 clients.
 
 Without deltas, every concurrent transfer conflicts on the balance: where InnoDB makes a transfer wait its turn, `celltnx` in `row` or `cell` mode aborts it at commit, and the transfer sleeps up to 1 ms and reruns all three statements, about six times per transfer at 32 clients. That still beats InnoDB's hot row here, 3.8× at 32 clients without fsync, but trails `cell+delta` by 15×.
 
@@ -110,7 +118,7 @@ TPC-C runs NewOrder and Payment in TPC-C's 45:43 ratio, with 10 districts per wa
 
 ### fsync per commit
 
-Commits/s.
+Completed requests/s.
 
 | Workload | Clients | InnoDB SERIALIZABLE | InnoDB REPEATABLE READ | row | cell | cell+delta |
 |---|---|---|---|---|---|---|
@@ -135,7 +143,7 @@ InnoDB leads by more than 1% on one row, users at θ=0.99 with 90% disjoint at 3
 
 ### No per-commit fsync, 32 clients
 
-Commits/s.
+Completed requests/s.
 
 | Workload | InnoDB SERIALIZABLE | InnoDB REPEATABLE READ | row | cell | cell+delta | cell+delta without waits |
 |---|---|---|---|---|---|---|
@@ -148,11 +156,11 @@ Commits/s.
 | users θ=0.99, 50% disjoint | 37,945 | 40,153 | 38,713 (0.06) | 60,659 (0.04) | **163,607** (0.03) | |
 | users θ=0.99, 90% disjoint | 69,756 | 67,964 | 66,771 (0.05) | 214,609 (0.12) | **219,012** (0.11) | |
 
-On TPC-C at 1 warehouse, `cell+delta` commits 7.1× InnoDB SERIALIZABLE and 4.5× REPEATABLE READ without fsync, and 6.4× and 3.9× with it. Cell tracking alone gains 49% over row tracking. Deltas give the rest: Payment's `W_YTD` and `D_YTD` increments commute, and the only hot read-modify-write left, NewOrder's `D_NEXT_O_ID`, queues behind its FOR UPDATE lock. Without those waits it reruns after a commit-time conflict instead, and throughput falls to 1,985. In users, skew without disjoint columns (θ=0.99, 0%) defeats `row` and `cell`, while deltas keep `cell+delta` 3.4× ahead of InnoDB without fsync.
+On TPC-C at 1 warehouse, `cell+delta` completed requests at 7.1× the rate of InnoDB SERIALIZABLE and 4.5× REPEATABLE READ without fsync, and 6.4× and 3.9× with it. Cell tracking alone gains 49% over row tracking. Deltas give the rest: Payment's `W_YTD` and `D_YTD` increments commute, and the only hot read-modify-write left, NewOrder's `D_NEXT_O_ID`, queues behind its FOR UPDATE lock. Without those waits it reruns after a commit-time conflict instead, and throughput falls to 1,985. In users, skew without disjoint columns (θ=0.99, 0%) defeats `row` and `cell`, while deltas keep `cell+delta` 3.4× ahead of InnoDB without fsync.
 
 ### Prepared statements
 
-No per-commit fsync, 32 clients; commits/s.
+No per-commit fsync, 32 clients; completed requests/s.
 
 | Workload | InnoDB SERIALIZABLE | InnoDB REPEATABLE READ | cell+delta |
 |---|---|---|---|
@@ -178,7 +186,7 @@ Profiles with fsync per commit, in `bench/results/i7i/profile/`: `top` for CPU p
 
 Users at θ=0.5, one 30-second run per engine.
 
-| | Commits/s | p50 | `mysqld` CPU | `sqlbench` CPU | Machine idle |
+| | Completed requests/s | p50 | `mysqld` CPU | `sqlbench` CPU | Machine idle |
 |---|---|---|---|---|---|
 | `celltnx` cell+delta | 133,766 | 854 µs | 13.7 cores | 8.9 cores | 53% |
 | InnoDB SERIALIZABLE | 123,172 | 619 µs | 32.8 cores | 6.3 cores | 17% |
@@ -196,7 +204,7 @@ Neither engine runs out of CPU. Each transaction makes several round trips betwe
 
 ### 8 clients, uniform transfers
 
-| | Transfers/s | p50 | Blocking waits per connection, 5 s |
+| | Completed requests/s | p50 | Blocking waits per connection, 5 s |
 |---|---|---|---|
 | `celltnx` cell+delta | 9,607 | 557 µs | 18,086 `futex` calls, 1,017 ms |
 | InnoDB SERIALIZABLE | 15,884 | 264 µs | 604 `futex` calls, 49 ms |
@@ -231,7 +239,7 @@ Each column comes from a separate server run, and the three stay within 5% of ea
 
 ## What the numbers say
 
-- **Contention is where `celltnx` wins.** A hot account serializes InnoDB at 1,100–1,900 transfers/s whatever the clients or fsync; `cell+delta` runs it at 56,000–85,000 from 32 clients up, 40–57× InnoDB.
+- **Contention is where `celltnx` wins.** A hot account serializes InnoDB at 1,100–1,900 completed requests/s whatever the clients or fsync; `cell+delta` runs it at 56,000–85,000 from 32 clients up, 40–57× InnoDB.
 - **Long transactions widen the gap.** InnoDB holds a row lock across every pause inside the transaction, and a delta holds nothing: 92× with 1 ms pauses and fsync at 128 clients.
 - **Every part of the design pays on TPC-C.** Cell tracking, deltas and FOR UPDATE queueing together give 6.4–7.6× InnoDB SERIALIZABLE at 1 warehouse, and still 2.3–2.9× at 4 warehouses.
 - **Optimism needs deltas under skew.** `row` and `cell` retry about six times per transfer on a hot account; `cell+delta` retries none.
