@@ -445,7 +445,7 @@ class Txn {
   Status ScanRows(int tbl, int idx, std::string_view lo, std::string_view hi, ColMask track, std::vector<Rec> *out);
 
   // Set assigns cols of an existing row from the full-width vals. It
-  // records a read of Exists only.
+  // records Exists and inherited components needed for unique claims.
   Status Set(int tbl, std::string_view pk, ColMask cols, Row vals);
   // Add adds delta to an integer column of an existing row. In kCellDelta
   // mode it records only a read of Exists, so concurrent Adds commute; in

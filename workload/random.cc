@@ -110,7 +110,7 @@ Status DoOp(const Random &w, Client &c, check::Tx &tx, bool read_only) {
 
 }  // namespace
 
-std::unique_ptr<Workload> NewRandom(Rand &r) {
+std::unique_ptr<Random> NewRandom(Rand &r) {
   auto w = std::make_unique<Random>();
   w->Keys = uint64_t(2 + r.IntN(40));
   w->Check = r.IntN(4) != 0;
@@ -137,7 +137,14 @@ std::vector<Schema> Random::Schemas() {
     if (i == 0) {
       if (Check) s.checks = {celltnx::Check{"c0 >= 0", Col(0), [](Row r) { return AsInt(r[0]) >= 0; }}};
       if (Index0) s.indexes.push_back(Index{.name = "c0", .cols = Col(0), .key = IntKey(0), .bucket_prefix = 9});
-      if (Unique1)
+      if (Unique1 && Composite) {
+        s.indexes.push_back(Index{.name = "c1_c0", .cols = Col(1) | Col(0), .unique = true,
+                                  .key = [](Row r, std::string *out) {
+                                    keys::AppendInt(*out, AsInt(r[1]));
+                                    keys::AppendInt(*out, AsInt(r[0]));
+                                    return true;
+                                  }, .bucket_prefix = 18});
+      } else if (Unique1)
         s.indexes.push_back(
             Index{.name = "c1", .cols = Col(1), .unique = true, .key = IntKey(1), .bucket_prefix = 9});
     }
@@ -182,7 +189,7 @@ Status Random::Step(Client &c) {
 }
 
 std::string Random::Detail() {
-  return "&{Widths:" + FormatInts(Widths) + " Keys:" + std::to_string(Keys) + " Check:" + Bool(Check) +
+  return std::string(Composite ? "composite " : "") + "&{Widths:" + FormatInts(Widths) + " Keys:" + std::to_string(Keys) + " Check:" + Bool(Check) +
          " Index0:" + Bool(Index0) + " Unique1:" + Bool(Unique1) + " MaxOps:" + std::to_string(MaxOps) +
          " Weights:" + FormatInts(Weights) + " ReadOnly:" + FormatFloat(ReadOnly) + " Abandon:" + FormatFloat(Abandon) +
          " Save:" + FormatFloat(Save) + " Think:" + FormatFloat(Think) + " Unbounded:" + FormatFloat(Unbounded) + "}";

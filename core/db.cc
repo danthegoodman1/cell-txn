@@ -609,19 +609,20 @@ void DB::Stop(State state) {
 
 // Restore installs a recovered row at ts, with its index entries, and moves
 // the table's counters past an 8-byte key.
-static void Restore(Table *t, uint64_t ts, std::string_view key, Row row, std::string *scratch) {
-  Version *v = Version::Make(ts, t->all | kExists, &row);
+static Status Restore(Table *t, uint64_t ts, std::string_view key, Row row, std::string *scratch) {
+  if (row.size() != size_t(t->width)) return Broken("wrong row width in " + t->schema.name);
   RowNode *n = t->rows.GetOrInsert(key, nullptr);
-  if (Version *old = n->val.head.exchange(v))
-    Version::FreeChain(old);
-  else
-    t->live.fetch_add(1, std::memory_order_relaxed);
+  if (n->val.head.load()) return Broken("duplicate primary key loading " + t->schema.name);
+  n->val.head.store(Version::Make(ts, t->all | kExists, &row));
+  t->live.fetch_add(1, std::memory_order_relaxed);
   Value pkv = Value::Str(key);
   Row pkrow(&pkv, 1);
   for (IndexDef *ix : t->indexes()) {
     ix->EntryKey(row, key, scratch);
-    Version *e = Version::Make(ts, ix->tbl->all | kExists, &pkrow);
-    Version::FreeChain(ix->tbl->rows.GetOrInsert(*scratch, nullptr)->val.head.exchange(e));
+    RowNode *entry = ix->tbl->rows.GetOrInsert(*scratch, nullptr);
+    if (entry->val.head.load())
+      return Broken("duplicate key loading " + ix->tbl->schema.name + " key " + Hex(*scratch));
+    entry->val.head.store(Version::Make(ts, ix->tbl->all | kExists, &pkrow));
   }
   if (key.size() == 8) {
     uint64_t id = 0;
@@ -631,19 +632,29 @@ static void Restore(Table *t, uint64_t ts, std::string_view key, Row row, std::s
       t->hidden.store(id);
     }
   }
+  return {};
 }
 
 Status DB::LoadRows(int tbl, const std::function<Status(const RowPut &)> &load) {
   Table *t = table(tbl);
   uint64_t ts = recovered_;
   std::string k;
-  return load([&](std::string_view key, Row row) { Restore(t, ts, key, row, &k); });
+  Status restored;
+  Status st = load([&](std::string_view key, Row row) {
+    if (restored.ok()) restored = Restore(t, ts, key, row, &k);
+  });
+  if (!st.ok()) return st;
+  return restored;
 }
 
 Status DB::Recover(uint64_t last, const std::function<Status(const Put &)> &load) {
   if (last_.load() != 0) return Broken("recover into a non-empty database");
   std::string k;
-  Status st = load([&](int tbl, std::string_view key, Row row) { Restore(table(tbl), last, key, row, &k); });
+  Status restored;
+  Status st = load([&](int tbl, std::string_view key, Row row) {
+    if (restored.ok()) restored = Restore(table(tbl), last, key, row, &k);
+  });
+  if (!restored.ok()) return restored;
   if (!st.ok()) return st;
   recovered_ = last;
   last_.store(last, std::memory_order_release);

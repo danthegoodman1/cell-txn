@@ -119,6 +119,68 @@ TEST(Index, Scan) {
   MUST(db->CheckInvariants());
 }
 
+Schema PairSchema(bool unique) {
+  return Schema{.name = "pairs", .cols = {"a", "b"},
+                .indexes = {Index{.name = "ab", .cols = Col(0) | Col(1), .unique = unique,
+                                  .key = [](Row row, std::string *key) {
+                                    for (auto &v : row) {
+                                      if (v.null()) keys::AppendNull(*key);
+                                      else keys::AppendInt(*key, v.i);
+                                    }
+                                    return !row[0].null() && !row[1].null();
+                                  }}}};
+}
+
+TEST(Index, PartialKeyClaims) {
+  for (bool reverse : {false, true}) {
+    for (bool nullable : {false, true}) {
+      DB db({}, {PairSchema(true)});
+      auto load = db.Begin();
+      auto original = Ints({1, 1});
+      if (nullable) original[1] = Value();
+      MUST(load->Insert(0, A, original));
+      MUST(load->Insert(0, B, Ints({2, 2})));
+      MUST(load->Commit());
+      auto a = db.Begin(), b = db.Begin();
+      MUST(a->Set(0, A, Col(0), Ints({2, 0})));
+      MUST(b->Set(0, A, Col(1), Ints({0, 2})));
+      if (reverse) a.swap(b);
+      MUST(a->Commit());
+      WANT_CONFLICT(b->Commit());
+      MUST(db.CheckInvariants());
+    }
+  }
+}
+
+TEST(Index, ExcludedPendingKey) {
+  DB db({}, {PairSchema(false)});
+  auto load = db.Begin();
+  MUST(load->Insert(0, A, Ints({1, 1})));
+  MUST(load->Commit());
+  auto a = db.Begin(), b = db.Begin();
+  MUST(a->Set(0, A, Col(0), Ints({2, 0})));
+  std::string k;
+  keys::AppendInt(k, 2);
+  keys::AppendInt(k, 2);
+  std::vector<Rec> out;
+  MUST(a->IndexScan(0, 0, k, keys::Succ(k), 0, 0, nullptr, &out));
+  EXPECT_TRUE(out.empty());
+  MUST(b->Set(0, A, Col(1), Ints({0, 2})));
+  MUST(b->Commit());
+  WANT_CONFLICT(a->Commit());
+}
+
+TEST(Index, RejectDuplicateOnRestore) {
+  DB db({}, {PairSchema(true)});
+  Status st = db.Recover(42, [](const DB::Put &put) {
+    put(0, A, Ints({2, 2}));
+    put(0, B, Ints({2, 2}));
+    return Status();
+  });
+  WANT_CODE(std::move(st), Code::kInternal);
+  EXPECT_EQ(db.LastCommitTs(), 0u);
+}
+
 // Deltas on indexed columns read the column, so they never commute.
 TEST(Index, IndexedDeltasConflict) {
   auto db = OpenPeople();

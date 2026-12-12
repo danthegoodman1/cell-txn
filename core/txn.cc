@@ -284,6 +284,12 @@ Status Txn::IndexScanImpl(int tbl, int idx, std::string_view lo, std::string_vie
   std::vector<OwnRow> own;
   std::string scratch;
   auto entry = [&](std::string_view pk, Row row) {
+    // A partially rewritten key can move into this range by combining
+    // our writes with a concurrent update, even when neither key alone
+    // is in range. Visit only sees included rows, so track inputs here.
+    const Write *w = SeenPending(RowKey{tbl, pk});
+    if (w && w->kind == Kind::kUpdate && (ix->def.cols & (w->set | w->delta)))
+      Record(RowKey{tbl, pk}, nullptr, ReadMask(ix->def.cols, w));
     ix->EntryKey(row, pk, &scratch);
     return arena_.Copy(scratch);
   };
@@ -352,13 +358,13 @@ Status Txn::CheckUnique(Table *tb, std::string_view pk, Row row, ColMask written
     if (!ix->def.key(row, &k)) continue;
     RowNode *en = ix->tbl->rows.Get(k, db_->interleave_hook());
     if (!bugUniqueNoRead) Record(RowKey{ix->tbl->id, k}, en, kExists);
-    std::string_view owner;
+    std::optional<std::string_view> owner;
     if (Version *v = Visible(en, read_ts_); v != nullptr && !v->tombstone) {
       std::string_view o = v->row()[0].str();
       if (o != pk && Pending(RowKey{tb->id, o}) == nullptr) owner = o;
     }
     for (const WSlot &s : writes_) {
-      if (!owner.empty()) break;
+      if (owner) break;
       if (s.k.tbl != tb->id || s.k.pk == pk || s.w == nullptr) continue;
       Row r;
       if (View(s.n, s.w, &r).ok() && !r.empty()) {
@@ -366,8 +372,8 @@ Status Txn::CheckUnique(Table *tb, std::string_view pk, Row row, ColMask written
         if (ix->def.key(r, &k2) && k2 == k) owner = s.k.pk;
       }
     }
-    if (!owner.empty())
-      return Error{.code = Code::kDuplicateKey, .table = tb->id, .index = ix->def.name, .key = k, .owner = std::string(owner)};
+    if (owner)
+      return Error{.code = Code::kDuplicateKey, .table = tb->id, .index = ix->def.name, .key = k, .owner = std::string(*owner)};
   }
   return {};
 }
@@ -426,6 +432,13 @@ Status Txn::Update(int tbl, std::string_view pk, ColMask written, const std::fun
   w = w == nullptr ? NewWrite(Kind::kUpdate, true, uint32_t(tb->width)) : Clone(w);
   if (Status st = fn(w); !st.ok()) return st;
   if (written & tb->indexed()) {
+    if (w->kind == Kind::kUpdate) {
+      // A unique lookup (even one skipped for NULL) depends on the
+      // components inherited from the snapshot, including on duplicate.
+      for (IndexDef *ix : tb->indexes())
+        if (ix->def.unique && (ix->def.cols & written) && (ix->def.cols & ~w->set))
+          Record(k, n, ix->def.cols & ~w->set);
+    }
     Row row;
     if (Status st = View(n, w, &row); !st.ok()) return st;
     if (Status st = CheckUnique(tb, pk, row, written); !st.ok()) return st;

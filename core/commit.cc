@@ -70,6 +70,7 @@ struct Txn::InstallRec {
   PendingVersion v;
   uint64_t *timestamp = nullptr;
   bool bucket;  // an insert or delete, which changes the key's bucket
+  bool vacated = false;  // the original secondary entry was removed
 };
 
 // Trim drops versions that no active snapshot can see: it keeps every
@@ -95,18 +96,26 @@ Status Txn::CommitLocked(std::vector<WSlot> &ws) {
   ins.reserve(ws.size());
   std::deque<std::string> entry_keys;  // index entry keys, at stable addresses
   FlatMap<RowKey, int, RowKeyHash> entries;  // index entry to its position in ins
+  bool duplicate = false;
   auto entry = [&](Table *tb, const std::string &key, Version *image) {
     PendingVersion v(image);
     RowKey k{tb->id, key};
     if (int *i = entries.Find(k)) {
       // An entry vacated and claimed in the same commit stays claimed.
-      if (!v->tombstone) ins[*i].v = std::move(v);
+      InstallRec &prior = ins[*i];
+      if (v->tombstone) {
+        prior.vacated = true;
+      } else {
+        if (!prior.v->tombstone) duplicate = true;
+        prior.v = std::move(v);
+      }
       return;
     }
     entry_keys.push_back(key);
     std::string_view kv = entry_keys.back();
     entries.Insert(RowKey{tb->id, kv}, int(ins.size()));
-    ins.push_back(InstallRec{tb, kv, tb->rows.Get(kv, nullptr), std::move(v), nullptr, true});
+    bool vacated = v->tombstone;
+    ins.push_back(InstallRec{tb, kv, tb->rows.Get(kv, nullptr), std::move(v), nullptr, true, vacated});
   };
   std::string ok, nk;
   for (const WSlot &s : ws) {
@@ -130,10 +139,18 @@ Status Txn::CommitLocked(std::vector<WSlot> &ws) {
       }
     }
   }
+  // Verify final ownership under the lock, after collecting all releases.
+  // Two owners cannot both take one key, even if merged images differ
+  // from the keys checked by the originating statements.
+  if (!bugUniqueNoRead && duplicate) return Code::kConflict;
   // Reserve every row and bucket before handing off to the writer. If
   // allocation fails, only empty keys with timestamp zero may remain.
   for (InstallRec &in : ins) {
     db->Interleave();
+    if (!bugUniqueNoRead && in.tb->is_index && !in.vacated && in.n) {
+      if (auto *old = Visible(in.n, ts - 1); old && !old->tombstone)
+        return Error{.code = Code::kConflict, .table = in.tb->id, .pk = std::string(in.key), .cols = kExists};
+    }
     if (!in.n) in.n = in.tb->rows.GetOrInsert(in.key, db->interleave_hook());
     if (in.bucket) {
       auto key = in.tb->BucketOf(in.key, db->opts_.bucket_bits);
@@ -182,7 +199,8 @@ Status Txn::CommitLocked(std::vector<WSlot> &ws) {
     }
     if (in.timestamp) {
       *in.timestamp = ts;
-      in.tb->live.fetch_add(v->tombstone ? -1 : 1, std::memory_order_relaxed);
+      if (!prev || prev->tombstone != v->tombstone)
+        in.tb->live.fetch_add(v->tombstone ? -1 : 1, std::memory_order_relaxed);
     }
     db->Interleave();
   }

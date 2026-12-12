@@ -1,0 +1,31 @@
+CREATE TABLE u (id INT PRIMARY KEY, a INT, b INT, UNIQUE KEY ab(a,b)) ENGINE=CELLTNX;
+INSERT INTO u VALUES (1,1,1),(2,2,2);
+CREATE TABLE s (id INT PRIMARY KEY, a INT, b INT, KEY ab(a,b)) ENGINE=CELLTNX;
+INSERT INTO s VALUES (1,1,1);
+connect (other, localhost, root,,);
+connection default;
+BEGIN;
+UPDATE u SET a=2 WHERE id=1;
+connection other;
+UPDATE u SET b=2 WHERE id=1;
+connection default;
+--error ER_LOCK_DEADLOCK
+COMMIT;
+SELECT * FROM u ORDER BY id;
+SELECT id FROM u FORCE INDEX(ab) WHERE a=2 AND b=2;
+BEGIN;
+UPDATE s SET a=2 WHERE id=1;
+SELECT id FROM s FORCE INDEX(ab) WHERE a=2 AND b=2;
+connection other;
+BEGIN;
+SELECT a FROM s WHERE id=1;
+UPDATE s SET b=2 WHERE id=1;
+COMMIT;
+disconnect other;
+connection default;
+--error ER_LOCK_DEADLOCK
+COMMIT;
+--source include/restart_mysqld.inc
+SELECT * FROM u ORDER BY id;
+SELECT id FROM u FORCE INDEX(ab) WHERE a=2 AND b=2;
+DROP TABLE u,s;
