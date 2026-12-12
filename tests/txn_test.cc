@@ -204,6 +204,20 @@ TEST(Txn, OverflowIsConstraint) {
   WANT_CODE(tx->Commit(), Code::kConstraint);
 }
 
+TEST(Txn, DiscardedDeltaRecordsRead) {
+  auto db = Open(Mode::kCellDelta, 1);
+  auto a = db->Begin(), b = db->Begin();
+  int sp = a->Savepoint();
+  MUST(a->Add(kUsers, A, kWallet, -1));
+  EXPECT_TRUE(a->HasDelta(kUsers, A, kWallet));
+  a->RollbackTo(sp);
+  EXPECT_FALSE(a->HasDelta(kUsers, A, kWallet));
+  MUST(a->Set(kUsers, B, Col(kName), Vals(kName, 20)));
+  MUST(b->Add(kUsers, A, kWallet, -1));
+  MUST(b->Commit());
+  WANT_CONFLICT(a->Commit());
+}
+
 TEST(Txn, Savepoint) {
   auto db = Open(Mode::kCell, 50);
   auto tx = db->Begin();
