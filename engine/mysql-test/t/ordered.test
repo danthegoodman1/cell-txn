@@ -1,0 +1,37 @@
+CREATE TABLE ordered (id INT PRIMARY KEY, v INT NOT NULL, k INT NOT NULL, KEY by_k(k)) ENGINE=CELLTNX;
+INSERT INTO ordered VALUES(1000,0,3000),(2000,0,2000),(3000,0,1000);
+connect (other, localhost, root,,);
+connection default;
+BEGIN;
+SELECT id FROM ordered FORCE INDEX(PRIMARY) ORDER BY id LIMIT 1;
+UPDATE ordered SET v=7 WHERE id=2000;
+connection other;
+DELETE FROM ordered WHERE id=3000;
+connection default;
+COMMIT;
+BEGIN;
+SELECT id FROM ordered FORCE INDEX(PRIMARY) ORDER BY id LIMIT 1;
+UPDATE ordered SET v=8 WHERE id=2000;
+connection other;
+INSERT INTO ordered VALUES(500,0,500);
+connection default;
+--error ER_LOCK_DEADLOCK
+COMMIT;
+BEGIN;
+SELECT id FROM ordered FORCE INDEX(by_k) ORDER BY k DESC LIMIT 1;
+UPDATE ordered SET v=9 WHERE id=2000;
+connection other;
+INSERT INTO ordered VALUES(4000,1,4000);
+connection default;
+--error ER_LOCK_DEADLOCK
+COMMIT;
+BEGIN;
+UPDATE ordered SET k=50 WHERE id=1000;
+INSERT INTO ordered VALUES (3000,0,2500);
+SELECT id,k FROM ordered FORCE INDEX(by_k) ORDER BY k LIMIT 2;
+SELECT id,k FROM ordered FORCE INDEX(by_k) ORDER BY k DESC LIMIT 2;
+INSERT INTO ordered SELECT id+10000,v,k FROM ordered FORCE INDEX(by_k) WHERE k>=500 ORDER BY k;
+SELECT * FROM ordered ORDER BY id;
+COMMIT;
+disconnect other;
+DROP TABLE ordered;
