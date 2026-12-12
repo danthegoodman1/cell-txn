@@ -15,7 +15,18 @@ case "$(head -n 1 "$1")" in
 esac
 # Reject the whole file before printing a partial comparison.
 awk -F, -v fields="$fields" '
-NR > 1 && (NF != fields || $12 != "0" || $8 !~ /^[0-9]+([.][0-9]+)?$/) {
+function agrees(rate, count, seconds,    diff) {
+	diff = rate - count / seconds
+	return rate ~ /^[0-9]+([.][0-9]+)?$/ && diff > -0.000001 && diff < 0.000001
+}
+function valid(    i, n) {
+	if (NF != fields || $12 != "0" || $8 !~ /^[0-9]+([.][0-9]+)?$/) return 0
+	if (fields < 19) return 1
+	for (i = 14; i <= 17; i++) if ($i !~ /^[0-9]+$/) return 0
+	n = $14 + $15 + $16
+	return n > 0 && $18 ~ /^[0-9]+([.][0-9]+)?$/ && $18 > 0 && agrees($8, $14, $18) && agrees($19, n, $18)
+}
+NR > 1 && !valid() {
 	print "invalid, mixed or failed sqlbench run at line " NR > "/dev/stderr"; exit 1
 }' "$1"
 tail -n +2 "$1" | awk -F, '{ print $0 (NF < 13 ? "," : "") }' | sort -t, -k1,7 -k13,13 -k8,8n | awk -F, -v unit="$unit" '
@@ -30,6 +41,7 @@ function flush() {
 {
 	key = $1 FS $2 FS $3 FS $4 FS $5 FS $6 FS $7 FS $13
 	if (key != last) { flush(); last = key; sys = $1; wl = $2; wh = $3; th = $4; dj = $5; cl = $6; tk = $7; hot = $13 }
-	n++; r[n] = $8; t[n] = $9; p99[n] = $11
+	# Use raw counts to avoid rounding the three-decimal ratio twice.
+	n++; r[n] = $8; t[n] = NF == 19 ? $17 / ($14 + $15 + $16) : $9; p99[n] = $11
 }
 END { flush() }'

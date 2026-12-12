@@ -6,7 +6,47 @@ The historical i7i tables, charts and CSVs report completed requests divided by 
 
 The current `sqlbench` reports successful commits and completed requests separately. Both rates use elapsed time through the last worker finishing, including retries. A completed request is a commit, an intentional rollback or a CHECK rejection. Retry counts per request and p50/p99 cover this whole population, including backoff. The ledger audit checks the number of persisted entries against the commit counter. Unexpected errors and failed audits stop the run before CSV output.
 
-Use a fresh CSV for current runs. The driver records each outcome count and elapsed seconds. `bench/median.sh` labels historical rates as `completed/s` and current rates as `commits/s`, and rejects mixed schemas and runs with errors.
+Use a fresh CSV for current runs. The driver records each outcome count and elapsed seconds. `bench/median.sh` labels historical rates as `completed/s` and current rates as `commits/s`, and rejects mixed schemas, runs with errors and rates inconsistent with the raw counts.
+
+## Local index and transaction measurements
+
+This comparison uses MySQL 8.4.13 on a Linux x86-64 workstation with an Intel Core Ultra 9 285. The [individual query timings](bench/results/index-scaling/queries.csv) and [request counts](bench/results/index-scaling/requests.csv) use `base` for main at `398b333` and `plugin` for the stack at `d03d910`. Both use the corrected driver from `8bc2d8c`. Each plugin ran in its own fresh server with a local Unix socket, binary logging disabled, and CELLTNX durability, sync and cell+delta enabled. Data directories were on tmpfs. This measures CPU and software overhead. Physical sync latency requires separate testing on persistent storage.
+
+### Distinct unique keys
+
+Each sample inserts ascending `(id, k) = (i, i)` pairs into a fresh table with an INT primary key and an INT NOT NULL unique secondary key. Timings cover one multi-value INSERT and its commit, measured between server timestamps. The table gives the median of three runs. Every resulting count was verified.
+
+| Rows | Main (ms) | Stack (ms) | Speedup |
+|---:|---:|---:|---:|
+| 1,000 | 14.66 | 3.21 | 4.6× |
+| 2,000 | 50.75 | 4.76 | 10.7× |
+| 4,000 | 196.08 | 10.13 | 19.3× |
+| 8,000 | 770.45 | 18.98 | 40.6× |
+
+`Index.DistinctClaims` counts 8,000 key evaluations before commit for 8,000 distinct inserts. The equivalent counter in the original review recorded 32,004,000. This isolates the effect of looking up the last claimant in the entry's read slot.
+
+### Ordered LIMIT 1
+
+For each size, the primary key is `id = 0 … N−1` and a nonunique secondary index covers `k = N−id`. Queries select the first ID using each forced index in each direction. Each cell shows **main / stack** in microseconds, the median of 11 result-checked queries after one warmup. Server timestamps bracket the query, so short timings include protocol overhead.
+
+| Rows | Primary ASC | Primary DESC | Secondary ASC | Secondary DESC |
+|---:|---:|---:|---:|---:|
+| 1,000 | 139 / 29 | 139 / 27 | 239 / 28 | 240 / 29 |
+| 16,000 | 2,123 / 27 | 2,130 / 28 | 4,127 / 28 | 4,154 / 27 |
+| 128,000 | 20,840 / 27 | 20,879 / 28 | 41,548 / 27 | 41,586 / 27 |
+
+### Audited transactions
+
+Each ledger run used 16 clients, 1,000 accounts, two seconds of new requests and a full audit. The rates below use the actual elapsed time, including outstanding requests. The p99 is from the median-throughput run and includes rejections and retry time. Each row shows the rates from the median run and totals across all three runs.
+
+| Accounts | Build | Commits/s | Completed/s | Request p99 (ms) | Total commits | Total rejections |
+|---|---|---:|---:|---:|---:|---:|
+| One hot | Main | 72,563 | 72,923 | 0.42 | 436,988 | 2,037 |
+| One hot | Stack | 71,192 | 71,537 | 0.42 | 430,109 | 2,315 |
+| Uniform | Main | 73,024 | 74,620 | 0.35 | 436,821 | 9,512 |
+| Uniform | Stack | 72,534 | 74,292 | 0.35 | 436,438 | 10,408 |
+
+All twelve ledger audits reconciled each balance. A separate count of persisted entries matched the reported commits in every run. Single two-second TPC-C checks with 16 clients, one warehouse, 100 customers per district and 5,000 items also passed their audits. The driver excluded 128 intentional rollbacks on main and 114 on the stack. Median commit rates on the stack were 1.9% lower with one hot account and 0.7% lower with uniform traffic. Request p99 was unchanged to two decimal places. The short runs and run-to-run spread limit conclusions about small differences.
 
 ## Historical summary
 

@@ -82,6 +82,12 @@ func TestCSV(t *testing.T) {
 	if err := appendCSV(path, "test", c, r); err == nil {
 		t.Fatal("appended to legacy CSV")
 	}
+	write(header + "\n" + strings.Replace(row, "10.000000", "11.000000", 1))
+	median("")
+	write(header + "\n" + strings.Replace(row, "13.000000", "10.000000", 1))
+	median("")
+	write(header + "\ntest,tpcc,1,0,0,16,0,23527,0.015,0,0,0,,23527,128,0,358,1,23655\n")
+	median("retries/request 0.02")
 	write(legacy + row)
 	median("")
 	write(header + "\n" + strings.Replace(row, ",0,1,20,", ",1,1,20,", 1))
