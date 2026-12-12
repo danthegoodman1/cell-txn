@@ -1,0 +1,1079 @@
+Sat Dec 12 15:51:12 UTC 2026
+/mnt/nvme/bench-run/mysql/bin/mysqld  Ver 8.4.13 for Linux on x86_64 (Source distribution)
+41d5c602d492df22790ddf59587d6dce1c7e289b443d0986c91a772a57a3a116  mysql/bin/mysqld
+3844a29b9eedf0b2cc5592861ce97ab4ec9e5a360adcd9b095cf62d0f609f02e  /mnt/nvme/bench-run/sqlbench
+cb3cd7a510b893b32eeb0eac82f111d20105b9c2be3d5622f41f159964d900f2  /mnt/nvme/bench-run/main/ha_celltnx.so
+2d89607e0894ddd6399b6dbbed5add8776b0abd9ee17117ddf824b415f5a439c  /mnt/nvme/bench-run/stack/ha_celltnx.so
+round=1 clients=128 system=innodb
+8.4.13	1	1	1	cell+delta	0
+innodb-serializable tpcc   clients=128      741 commits/s  746 completed/s  retries/request 0.00  request p50 182.017749ms  p99 280.188705ms
+elapsed=8.175271298s commits=6059 rolled_back=37 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 6059 commits
+innodb-serializable tpcc   clients=128     3494 commits/s  3514 completed/s  retries/request 0.00  request p50 35.079297ms  p99 81.899885ms
+elapsed=8.092411071s commits=28278 rolled_back=157 rejected=0 retries=1 errors=0
+audit: tpcc data consistent after 28278 commits
+innodb-serializable tpcc   clients=128       99 commits/s  99 completed/s  retries/request 0.00  request p50 1.314605292s  p99 1.988963576s
+elapsed=9.246332559s commits=913 rolled_back=4 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 913 commits
+innodb-serializable users  clients=128   115416 commits/s  115416 completed/s  retries/request 0.00  request p50 580.791µs  p99 8.974602ms
+elapsed=8.019208948s commits=925546 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=128    72452 commits/s  72452 completed/s  retries/request 0.00  request p50 180.715µs  p99 20.178667ms
+elapsed=8.039727488s commits=582498 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=128    43144 commits/s  43144 completed/s  retries/request 0.00  request p50 193.501µs  p99 30.887752ms
+elapsed=8.020155336s commits=346023 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=128    29284 commits/s  29284 completed/s  retries/request 0.00  request p50 269.042µs  p99 41.72115ms
+elapsed=8.04565381s commits=235607 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=128    61289 commits/s  61289 completed/s  retries/request 0.00  request p50 190.824µs  p99 18.902905ms
+elapsed=8.022507807s commits=491693 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable ledger clients=128     1660 commits/s  1660 completed/s  retries/request 0.03  request p50 75.397026ms  p99 165.819346ms
+elapsed=8.104233826s commits=13454 rolled_back=0 rejected=0 retries=441 errors=0
+audit: ledger data consistent after 13454 commits
+innodb-serializable ledger clients=128    36431 commits/s  36752 completed/s  retries/request 0.00  request p50 2.791942ms  p99 12.232111ms
+elapsed=8.019236334s commits=292145 rolled_back=0 rejected=2578 retries=865 errors=0
+audit: ledger data consistent after 292145 commits
+innodb-serializable ledger clients=128    63592 commits/s  66156 completed/s  retries/request 0.00  request p50 1.593132ms  p99 6.960612ms
+elapsed=8.012136162s commits=509509 rolled_back=0 rejected=20541 retries=14 errors=0
+audit: ledger data consistent after 509509 commits
+innodb-serializable ledger clients=128      325 commits/s  325 completed/s  retries/request 0.03  request p50 389.367821ms  p99 797.176904ms
+elapsed=8.327910857s commits=2710 rolled_back=0 rejected=0 retries=85 errors=0
+audit: ledger data consistent after 2710 commits
+innodb-repeatable-read tpcc   clients=128      918 commits/s  922 completed/s  retries/request 0.00  request p50 20.079182ms  p99 334.182782ms
+elapsed=8.211672232s commits=7536 rolled_back=39 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 7536 commits
+innodb-repeatable-read tpcc   clients=128     5697 commits/s  5727 completed/s  retries/request 0.00  request p50 6.542923ms  p99 113.197381ms
+elapsed=8.076843816s commits=46017 rolled_back=241 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 46017 commits
+innodb-repeatable-read tpcc   clients=128      113 commits/s  114 completed/s  retries/request 0.00  request p50 429.437536ms  p99 2.482026494s
+elapsed=9.29665833s commits=1055 rolled_back=8 rejected=0 retries=1 errors=0
+audit: tpcc data consistent after 1055 commits
+innodb-repeatable-read users  clients=128   129153 commits/s  129153 completed/s  retries/request 0.00  request p50 541.813µs  p99 7.288583ms
+elapsed=8.022150977s commits=1036082 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=128    71617 commits/s  71617 completed/s  retries/request 0.00  request p50 176.714µs  p99 20.750684ms
+elapsed=8.031472182s commits=575192 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=128    40282 commits/s  40282 completed/s  retries/request 0.00  request p50 199.701µs  p99 31.994837ms
+elapsed=8.030633188s commits=323490 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=128    28304 commits/s  28304 completed/s  retries/request 0.00  request p50 271.991µs  p99 42.06692ms
+elapsed=8.039640531s commits=227551 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=128    60932 commits/s  60932 completed/s  retries/request 0.00  request p50 196.153µs  p99 19.04213ms
+elapsed=8.020056317s commits=488677 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read ledger clients=128     1570 commits/s  1570 completed/s  retries/request 0.03  request p50 81.144357ms  p99 177.379103ms
+elapsed=8.093117897s commits=12705 rolled_back=0 rejected=0 retries=378 errors=0
+audit: ledger data consistent after 12705 commits
+innodb-repeatable-read ledger clients=128    36466 commits/s  36762 completed/s  retries/request 0.00  request p50 2.863105ms  p99 11.42581ms
+elapsed=8.02578336s commits=292672 rolled_back=0 rejected=2370 retries=926 errors=0
+audit: ledger data consistent after 292672 commits
+innodb-repeatable-read ledger clients=128    63792 commits/s  66363 completed/s  retries/request 0.00  request p50 1.574636ms  p99 7.050045ms
+elapsed=8.013225309s commits=511181 rolled_back=0 rejected=20601 retries=19 errors=0
+audit: ledger data consistent after 511181 commits
+innodb-repeatable-read ledger clients=128      324 commits/s  324 completed/s  retries/request 0.03  request p50 387.880867ms  p99 795.097893ms
+elapsed=8.351895109s commits=2710 rolled_back=0 rejected=0 retries=84 errors=0
+audit: ledger data consistent after 2710 commits
+round=1 clients=128 system=main
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-main tpcc   clients=128     5506 commits/s  5538 completed/s  retries/request 0.02  request p50 2.963584ms  p99 178.165532ms
+elapsed=8.23158074s commits=45322 rolled_back=266 rejected=0 retries=1001 errors=0
+audit: tpcc data consistent after 45322 commits
+celltnx-cell+delta-main tpcc   clients=128     8466 commits/s  8508 completed/s  retries/request 0.02  request p50 4.905074ms  p99 130.556628ms
+elapsed=8.065196161s commits=68280 rolled_back=339 rejected=0 retries=1187 errors=0
+audit: tpcc data consistent after 68280 commits
+celltnx-cell+delta-main tpcc   clients=128      282 commits/s  284 completed/s  retries/request 0.14  request p50 48.54557ms  p99 2.950633011s
+elapsed=9.585949872s commits=2704 rolled_back=14 rejected=0 retries=390 errors=0
+audit: tpcc data consistent after 2704 commits
+celltnx-cell+delta-main users  clients=128   127557 commits/s  127557 completed/s  retries/request 0.03  request p50 878.614µs  p99 3.71347ms
+elapsed=8.0194605s commits=1022941 rolled_back=0 rejected=0 retries=30639 errors=0
+celltnx-cell+delta-main users  clients=128   116069 commits/s  116069 completed/s  retries/request 0.07  request p50 592.31µs  p99 12.013818ms
+elapsed=8.018795397s commits=930735 rolled_back=0 rejected=0 retries=63646 errors=0
+celltnx-cell+delta-main users  clients=128   110117 commits/s  110117 completed/s  retries/request 0.07  request p50 446.098µs  p99 12.663412ms
+elapsed=8.01867211s commits=882992 rolled_back=0 rejected=0 retries=60994 errors=0
+celltnx-cell+delta-main users  clients=128    70663 commits/s  70663 completed/s  retries/request 0.00  request p50 288.119µs  p99 17.493051ms
+elapsed=8.031814709s commits=567551 rolled_back=0 rejected=0 retries=1357 errors=0
+celltnx-cell+delta-main users  clients=128   121709 commits/s  121709 completed/s  retries/request 0.39  request p50 672.067µs  p99 6.30897ms
+elapsed=8.020160825s commits=976129 rolled_back=0 rejected=0 retries=383363 errors=0
+celltnx-cell+delta-main ledger clients=128    72245 commits/s  73056 completed/s  retries/request 0.00  request p50 1.550176ms  p99 5.293368ms
+elapsed=8.012919493s commits=578891 rolled_back=0 rejected=6504 retries=0 errors=0
+audit: ledger data consistent after 578891 commits
+celltnx-cell+delta-main ledger clients=128    71955 commits/s  72694 completed/s  retries/request 0.00  request p50 1.550277ms  p99 5.453028ms
+elapsed=8.012306182s commits=576525 rolled_back=0 rejected=5923 retries=0 errors=0
+audit: ledger data consistent after 576525 commits
+celltnx-cell+delta-main ledger clients=128    71024 commits/s  73808 completed/s  retries/request 0.00  request p50 1.520164ms  p99 5.663759ms
+elapsed=8.01291966s commits=569113 rolled_back=0 rejected=22303 retries=0 errors=0
+audit: ledger data consistent after 569113 commits
+celltnx-cell+delta-main ledger clients=128    31341 commits/s  31582 completed/s  retries/request 0.00  request p50 3.795222ms  p99 6.763266ms
+elapsed=8.006492094s commits=250933 rolled_back=0 rejected=1925 retries=0 errors=0
+audit: ledger data consistent after 250933 commits
+round=1 clients=128 system=stack
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-stack tpcc   clients=128     5257 commits/s  5282 completed/s  retries/request 0.02  request p50 3.216389ms  p99 166.262723ms
+elapsed=8.15244495s commits=42860 rolled_back=204 rejected=0 retries=919 errors=0
+audit: tpcc data consistent after 42860 commits
+celltnx-cell+delta-stack tpcc   clients=128     8428 commits/s  8473 completed/s  retries/request 0.02  request p50 5.042436ms  p99 127.586196ms
+elapsed=8.046305443s commits=67811 rolled_back=367 rejected=0 retries=1243 errors=0
+audit: tpcc data consistent after 67811 commits
+celltnx-cell+delta-stack tpcc   clients=128      264 commits/s  265 completed/s  retries/request 0.14  request p50 75.386211ms  p99 3.010107486s
+elapsed=9.921959427s commits=2621 rolled_back=11 rejected=0 retries=381 errors=0
+audit: tpcc data consistent after 2621 commits
+celltnx-cell+delta-stack users  clients=128   131738 commits/s  131738 completed/s  retries/request 0.03  request p50 850.698µs  p99 3.573334ms
+elapsed=8.021022508s commits=1056673 rolled_back=0 rejected=0 retries=28758 errors=0
+celltnx-cell+delta-stack users  clients=128   118197 commits/s  118197 completed/s  retries/request 0.06  request p50 562.45µs  p99 12.431195ms
+elapsed=8.021045068s commits=948064 rolled_back=0 rejected=0 retries=59126 errors=0
+celltnx-cell+delta-stack users  clients=128   111925 commits/s  111925 completed/s  retries/request 0.07  request p50 434.082µs  p99 12.468475ms
+elapsed=8.018779249s commits=897498 rolled_back=0 rejected=0 retries=59101 errors=0
+celltnx-cell+delta-stack users  clients=128    71805 commits/s  71805 completed/s  retries/request 0.00  request p50 286.635µs  p99 17.469996ms
+elapsed=8.03570043s commits=577003 rolled_back=0 rejected=0 retries=1403 errors=0
+celltnx-cell+delta-stack users  clients=128   127729 commits/s  127729 completed/s  retries/request 0.37  request p50 642.502µs  p99 5.984484ms
+elapsed=8.02050581s commits=1024454 rolled_back=0 rejected=0 retries=382953 errors=0
+celltnx-cell+delta-stack ledger clients=128    71711 commits/s  72411 completed/s  retries/request 0.00  request p50 1.545977ms  p99 5.499719ms
+elapsed=8.012734131s commits=574600 rolled_back=0 rejected=5614 retries=0 errors=0
+audit: ledger data consistent after 574600 commits
+celltnx-cell+delta-stack ledger clients=128    73362 commits/s  74165 completed/s  retries/request 0.00  request p50 1.516474ms  p99 5.351919ms
+elapsed=8.014175746s commits=587935 rolled_back=0 rejected=6433 retries=0 errors=0
+audit: ledger data consistent after 587935 commits
+celltnx-cell+delta-stack ledger clients=128    72085 commits/s  75004 completed/s  retries/request 0.00  request p50 1.492749ms  p99 5.457741ms
+elapsed=8.01412933s commits=577695 rolled_back=0 rejected=23397 retries=0 errors=0
+audit: ledger data consistent after 577695 commits
+celltnx-cell+delta-stack ledger clients=128    31268 commits/s  31516 completed/s  retries/request 0.00  request p50 3.80809ms  p99 6.801928ms
+elapsed=8.00725351s commits=250374 rolled_back=0 rejected=1981 retries=0 errors=0
+audit: ledger data consistent after 250374 commits
+round=2 clients=128 system=main
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-main tpcc   clients=128     5569 commits/s  5596 completed/s  retries/request 0.02  request p50 2.976652ms  p99 164.947628ms
+elapsed=8.14494329s commits=45360 rolled_back=222 rejected=0 retries=978 errors=0
+audit: tpcc data consistent after 45360 commits
+celltnx-cell+delta-main tpcc   clients=128     8519 commits/s  8559 completed/s  retries/request 0.02  request p50 4.756428ms  p99 129.282072ms
+elapsed=8.060853836s commits=68674 rolled_back=316 rejected=0 retries=1186 errors=0
+audit: tpcc data consistent after 68674 commits
+celltnx-cell+delta-main tpcc   clients=128      250 commits/s  252 completed/s  retries/request 0.14  request p50 85.291168ms  p99 3.048148791s
+elapsed=10.409057733s commits=2606 rolled_back=16 rejected=0 retries=380 errors=0
+audit: tpcc data consistent after 2606 commits
+celltnx-cell+delta-main users  clients=128   129083 commits/s  129083 completed/s  retries/request 0.03  request p50 871.514µs  p99 3.611065ms
+elapsed=8.01912683s commits=1035132 rolled_back=0 rejected=0 retries=30356 errors=0
+celltnx-cell+delta-main users  clients=128   116568 commits/s  116568 completed/s  retries/request 0.07  request p50 585.492µs  p99 12.05705ms
+elapsed=8.01683058s commits=934508 rolled_back=0 rejected=0 retries=61961 errors=0
+celltnx-cell+delta-main users  clients=128   110246 commits/s  110246 completed/s  retries/request 0.07  request p50 435.968µs  p99 12.727007ms
+elapsed=8.020024544s commits=884176 rolled_back=0 rejected=0 retries=57751 errors=0
+celltnx-cell+delta-main users  clients=128    69480 commits/s  69480 completed/s  retries/request 0.00  request p50 292.022µs  p99 18.335521ms
+elapsed=8.036414436s commits=558367 rolled_back=0 rejected=0 retries=1409 errors=0
+celltnx-cell+delta-main users  clients=128   123657 commits/s  123657 completed/s  retries/request 0.39  request p50 663.887µs  p99 6.097283ms
+elapsed=8.019168671s commits=991626 rolled_back=0 rejected=0 retries=383971 errors=0
+celltnx-cell+delta-main ledger clients=128    71933 commits/s  72656 completed/s  retries/request 0.00  request p50 1.532088ms  p99 5.561012ms
+elapsed=8.013878014s commits=576460 rolled_back=0 rejected=5793 retries=0 errors=0
+audit: ledger data consistent after 576460 commits
+celltnx-cell+delta-main ledger clients=128    72462 commits/s  73255 completed/s  retries/request 0.00  request p50 1.540497ms  p99 5.403804ms
+elapsed=8.013628214s commits=580682 rolled_back=0 rejected=6357 retries=0 errors=0
+audit: ledger data consistent after 580682 commits
+celltnx-cell+delta-main ledger clients=128    71159 commits/s  74075 completed/s  retries/request 0.00  request p50 1.508295ms  p99 5.653164ms
+elapsed=8.012922711s commits=570189 rolled_back=0 rejected=23367 retries=0 errors=0
+audit: ledger data consistent after 570189 commits
+celltnx-cell+delta-main ledger clients=128    31229 commits/s  31482 completed/s  retries/request 0.00  request p50 3.811639ms  p99 6.829483ms
+elapsed=8.006543941s commits=250039 rolled_back=0 rejected=2024 retries=0 errors=0
+audit: ledger data consistent after 250039 commits
+round=2 clients=128 system=stack
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-stack tpcc   clients=128     5353 commits/s  5380 completed/s  retries/request 0.02  request p50 3.31558ms  p99 163.065191ms
+elapsed=8.062494929s commits=43161 rolled_back=216 rejected=0 retries=971 errors=0
+audit: tpcc data consistent after 43161 commits
+celltnx-cell+delta-stack tpcc   clients=128     8217 commits/s  8262 completed/s  retries/request 0.02  request p50 5.245628ms  p99 131.648901ms
+elapsed=8.057510482s commits=66211 rolled_back=359 rejected=0 retries=1147 errors=0
+audit: tpcc data consistent after 66211 commits
+celltnx-cell+delta-stack tpcc   clients=128      273 commits/s  273 completed/s  retries/request 0.14  request p50 72.467264ms  p99 3.043341705s
+elapsed=9.71439717s commits=2648 rolled_back=8 rejected=0 retries=368 errors=0
+audit: tpcc data consistent after 2648 commits
+celltnx-cell+delta-stack users  clients=128   129571 commits/s  129571 completed/s  retries/request 0.03  request p50 867.856µs  p99 3.603153ms
+elapsed=8.019329314s commits=1039069 rolled_back=0 rejected=0 retries=29721 errors=0
+celltnx-cell+delta-stack users  clients=128   116897 commits/s  116897 completed/s  retries/request 0.07  request p50 576.761µs  p99 12.108832ms
+elapsed=8.019057714s commits=937406 rolled_back=0 rejected=0 retries=62287 errors=0
+celltnx-cell+delta-stack users  clients=128   110749 commits/s  110749 completed/s  retries/request 0.07  request p50 431.118µs  p99 12.726174ms
+elapsed=8.029518371s commits=889260 rolled_back=0 rejected=0 retries=57980 errors=0
+celltnx-cell+delta-stack users  clients=128    69063 commits/s  69063 completed/s  retries/request 0.00  request p50 292.451µs  p99 18.280422ms
+elapsed=8.037380402s commits=555089 rolled_back=0 rejected=0 retries=1409 errors=0
+celltnx-cell+delta-stack users  clients=128   125673 commits/s  125673 completed/s  retries/request 0.38  request p50 653.717µs  p99 6.05098ms
+elapsed=8.0215964s commits=1008102 rolled_back=0 rejected=0 retries=382435 errors=0
+celltnx-cell+delta-stack ledger clients=128    72958 commits/s  73718 completed/s  retries/request 0.00  request p50 1.508729ms  p99 5.582963ms
+elapsed=8.014438489s commits=584715 rolled_back=0 rejected=6092 retries=0 errors=0
+audit: ledger data consistent after 584715 commits
+celltnx-cell+delta-stack ledger clients=128    72260 commits/s  72970 completed/s  retries/request 0.00  request p50 1.546359ms  p99 5.420546ms
+elapsed=8.014102733s commits=579097 rolled_back=0 rejected=5692 retries=0 errors=0
+audit: ledger data consistent after 579097 commits
+celltnx-cell+delta-stack ledger clients=128    71004 commits/s  73767 completed/s  retries/request 0.00  request p50 1.528059ms  p99 5.579845ms
+elapsed=8.014701935s commits=569076 rolled_back=0 rejected=22148 retries=0 errors=0
+audit: ledger data consistent after 569076 commits
+celltnx-cell+delta-stack ledger clients=128    31394 commits/s  31613 completed/s  retries/request 0.00  request p50 3.802586ms  p99 6.851056ms
+elapsed=8.00710826s commits=251377 rolled_back=0 rejected=1752 retries=0 errors=0
+audit: ledger data consistent after 251377 commits
+round=2 clients=128 system=innodb
+8.4.13	1	1	1	cell+delta	0
+innodb-serializable tpcc   clients=128      720 commits/s  724 completed/s  retries/request 0.00  request p50 185.690423ms  p99 300.628159ms
+elapsed=8.106370947s commits=5837 rolled_back=33 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 5837 commits
+innodb-serializable tpcc   clients=128     3498 commits/s  3518 completed/s  retries/request 0.00  request p50 34.941226ms  p99 87.922779ms
+elapsed=8.044707423s commits=28143 rolled_back=155 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 28143 commits
+innodb-serializable tpcc   clients=128       99 commits/s  99 completed/s  retries/request 0.00  request p50 1.322398937s  p99 1.919446184s
+elapsed=9.477779471s commits=935 rolled_back=4 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 935 commits
+innodb-serializable users  clients=128   115395 commits/s  115395 completed/s  retries/request 0.00  request p50 577.976µs  p99 9.105974ms
+elapsed=8.018305138s commits=925272 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=128    71404 commits/s  71404 completed/s  retries/request 0.00  request p50 179.485µs  p99 20.363722ms
+elapsed=8.023274086s commits=572890 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=128    40476 commits/s  40476 completed/s  retries/request 0.00  request p50 200.523µs  p99 31.67568ms
+elapsed=8.051708788s commits=325900 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=128    28029 commits/s  28029 completed/s  retries/request 0.00  request p50 275.44µs  p99 42.211647ms
+elapsed=8.029540435s commits=225064 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=128    59605 commits/s  59605 completed/s  retries/request 0.00  request p50 192.302µs  p99 19.679592ms
+elapsed=8.025738373s commits=478376 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable ledger clients=128     1617 commits/s  1617 completed/s  retries/request 0.03  request p50 78.248118ms  p99 171.403145ms
+elapsed=8.054923945s commits=13025 rolled_back=0 rejected=0 retries=432 errors=0
+audit: ledger data consistent after 13025 commits
+innodb-serializable ledger clients=128    36518 commits/s  36866 completed/s  retries/request 0.00  request p50 2.851846ms  p99 12.496282ms
+elapsed=8.022621584s commits=292971 rolled_back=0 rejected=2787 retries=905 errors=0
+audit: ledger data consistent after 292971 commits
+innodb-serializable ledger clients=128    64262 commits/s  66821 completed/s  retries/request 0.00  request p50 1.583212ms  p99 6.791624ms
+elapsed=8.011959395s commits=514866 rolled_back=0 rejected=20501 retries=20 errors=0
+audit: ledger data consistent after 514866 commits
+innodb-serializable ledger clients=128      321 commits/s  321 completed/s  retries/request 0.03  request p50 386.308346ms  p99 790.491957ms
+elapsed=8.372324008s commits=2690 rolled_back=0 rejected=0 retries=87 errors=0
+audit: ledger data consistent after 2690 commits
+innodb-repeatable-read tpcc   clients=128      889 commits/s  895 completed/s  retries/request 0.00  request p50 19.416078ms  p99 350.098823ms
+elapsed=8.197035359s commits=7291 rolled_back=44 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 7291 commits
+innodb-repeatable-read tpcc   clients=128     5445 commits/s  5472 completed/s  retries/request 0.00  request p50 6.616427ms  p99 113.452143ms
+elapsed=8.203216778s commits=44670 rolled_back=217 rejected=0 retries=1 errors=0
+audit: tpcc data consistent after 44670 commits
+innodb-repeatable-read tpcc   clients=128      104 commits/s  105 completed/s  retries/request 0.00  request p50 551.967593ms  p99 2.636159673s
+elapsed=9.319793337s commits=973 rolled_back=6 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 973 commits
+innodb-repeatable-read users  clients=128   116544 commits/s  116544 completed/s  retries/request 0.00  request p50 554.732µs  p99 8.769703ms
+elapsed=8.019356409s commits=934606 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=128    73180 commits/s  73180 completed/s  retries/request 0.00  request p50 180.384µs  p99 19.469155ms
+elapsed=8.042970228s commits=588584 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=128    41001 commits/s  41001 completed/s  retries/request 0.00  request p50 202.986µs  p99 32.764015ms
+elapsed=8.032172951s commits=329329 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=128    29003 commits/s  29003 completed/s  retries/request 0.00  request p50 272.268µs  p99 41.899571ms
+elapsed=8.04059882s commits=233203 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=128    59556 commits/s  59556 completed/s  retries/request 0.00  request p50 189.557µs  p99 19.762675ms
+elapsed=8.019650818s commits=477618 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read ledger clients=128     1741 commits/s  1741 completed/s  retries/request 0.03  request p50 73.096769ms  p99 156.743097ms
+elapsed=8.077352984s commits=14060 rolled_back=0 rejected=0 retries=445 errors=0
+audit: ledger data consistent after 14060 commits
+innodb-repeatable-read ledger clients=128    36865 commits/s  37176 completed/s  retries/request 0.00  request p50 2.82326ms  p99 12.022454ms
+elapsed=8.015883496s commits=295508 rolled_back=0 rejected=2492 retries=937 errors=0
+audit: ledger data consistent after 295508 commits
+innodb-repeatable-read ledger clients=128    63262 commits/s  65754 completed/s  retries/request 0.00  request p50 1.603628ms  p99 7.002096ms
+elapsed=8.012264316s commits=506870 rolled_back=0 rejected=19971 retries=16 errors=0
+audit: ledger data consistent after 506870 commits
+innodb-repeatable-read ledger clients=128      316 commits/s  316 completed/s  retries/request 0.03  request p50 396.695651ms  p99 803.825816ms
+elapsed=8.367285939s commits=2644 rolled_back=0 rejected=0 retries=80 errors=0
+audit: ledger data consistent after 2644 commits
+round=3 clients=128 system=stack
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-stack tpcc   clients=128     5517 commits/s  5546 completed/s  retries/request 0.02  request p50 3.105784ms  p99 157.530993ms
+elapsed=8.140278487s commits=44909 rolled_back=233 rejected=0 retries=1030 errors=0
+audit: tpcc data consistent after 44909 commits
+celltnx-cell+delta-stack tpcc   clients=128     8380 commits/s  8426 completed/s  retries/request 0.02  request p50 4.984529ms  p99 128.427158ms
+elapsed=8.04457446s commits=67412 rolled_back=374 rejected=0 retries=1197 errors=0
+audit: tpcc data consistent after 67412 commits
+celltnx-cell+delta-stack tpcc   clients=128      273 commits/s  275 completed/s  retries/request 0.14  request p50 62.559449ms  p99 2.960318445s
+elapsed=9.66075995s commits=2642 rolled_back=19 rejected=0 retries=374 errors=0
+audit: tpcc data consistent after 2642 commits
+celltnx-cell+delta-stack users  clients=128   130630 commits/s  130630 completed/s  retries/request 0.03  request p50 861.469µs  p99 3.558037ms
+elapsed=8.021142605s commits=1047801 rolled_back=0 rejected=0 retries=27324 errors=0
+celltnx-cell+delta-stack users  clients=128   117821 commits/s  117821 completed/s  retries/request 0.07  request p50 581.102µs  p99 12.194746ms
+elapsed=8.018327632s commits=944727 rolled_back=0 rejected=0 retries=61572 errors=0
+celltnx-cell+delta-stack users  clients=128   110689 commits/s  110689 completed/s  retries/request 0.07  request p50 448.049µs  p99 12.564171ms
+elapsed=8.020674175s commits=887799 rolled_back=0 rejected=0 retries=59043 errors=0
+celltnx-cell+delta-stack users  clients=128    71406 commits/s  71406 completed/s  retries/request 0.00  request p50 288.39µs  p99 17.325141ms
+elapsed=8.01801739s commits=572534 rolled_back=0 rejected=0 retries=1397 errors=0
+celltnx-cell+delta-stack users  clients=128   126513 commits/s  126513 completed/s  retries/request 0.37  request p50 660.799µs  p99 5.922841ms
+elapsed=8.020404383s commits=1014688 rolled_back=0 rejected=0 retries=372707 errors=0
+celltnx-cell+delta-stack ledger clients=128    72103 commits/s  72801 completed/s  retries/request 0.00  request p50 1.560014ms  p99 5.242255ms
+elapsed=8.013894254s commits=577823 rolled_back=0 rejected=5597 retries=0 errors=0
+audit: ledger data consistent after 577823 commits
+celltnx-cell+delta-stack ledger clients=128    72628 commits/s  73371 completed/s  retries/request 0.00  request p50 1.52283ms  p99 5.611652ms
+elapsed=8.014638662s commits=582091 rolled_back=0 rejected=5955 retries=0 errors=0
+audit: ledger data consistent after 582091 commits
+celltnx-cell+delta-stack ledger clients=128    70774 commits/s  73553 completed/s  retries/request 0.00  request p50 1.517041ms  p99 5.736064ms
+elapsed=8.013865176s commits=567174 rolled_back=0 rejected=22267 retries=0 errors=0
+audit: ledger data consistent after 567174 commits
+celltnx-cell+delta-stack ledger clients=128    31148 commits/s  31403 completed/s  retries/request 0.00  request p50 3.816989ms  p99 6.829082ms
+elapsed=8.006771055s commits=249392 rolled_back=0 rejected=2041 retries=0 errors=0
+audit: ledger data consistent after 249392 commits
+round=3 clients=128 system=innodb
+8.4.13	1	1	1	cell+delta	0
+innodb-serializable tpcc   clients=128      750 commits/s  754 completed/s  retries/request 0.00  request p50 181.015933ms  p99 267.386037ms
+elapsed=8.244774486s commits=6184 rolled_back=30 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 6184 commits
+innodb-serializable tpcc   clients=128     3678 commits/s  3697 completed/s  retries/request 0.00  request p50 33.157426ms  p99 80.849748ms
+elapsed=8.050962752s commits=29609 rolled_back=152 rejected=0 retries=2 errors=0
+audit: tpcc data consistent after 29609 commits
+innodb-serializable tpcc   clients=128       97 commits/s  97 completed/s  retries/request 0.00  request p50 1.331051779s  p99 1.971829395s
+elapsed=9.372557965s commits=908 rolled_back=4 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 908 commits
+innodb-serializable users  clients=128   116819 commits/s  116819 completed/s  retries/request 0.00  request p50 576.928µs  p99 8.4813ms
+elapsed=8.016805932s commits=936514 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=128    71386 commits/s  71386 completed/s  retries/request 0.00  request p50 180.293µs  p99 20.53963ms
+elapsed=8.013080117s commits=572025 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=128    41535 commits/s  41535 completed/s  retries/request 0.00  request p50 197.04µs  p99 30.720646ms
+elapsed=8.028578306s commits=333466 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=128    29946 commits/s  29946 completed/s  retries/request 0.00  request p50 267.696µs  p99 41.061607ms
+elapsed=8.043805959s commits=240877 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=128    62901 commits/s  62901 completed/s  retries/request 0.00  request p50 190.766µs  p99 18.780674ms
+elapsed=8.020646518s commits=504504 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable ledger clients=128     1727 commits/s  1727 completed/s  retries/request 0.03  request p50 70.889914ms  p99 158.243152ms
+elapsed=8.107731275s commits=14001 rolled_back=0 rejected=0 retries=457 errors=0
+audit: ledger data consistent after 14001 commits
+innodb-serializable ledger clients=128    37563 commits/s  37897 completed/s  retries/request 0.00  request p50 2.798273ms  p99 11.293013ms
+elapsed=8.017735015s commits=301174 rolled_back=0 rejected=2674 retries=905 errors=0
+audit: ledger data consistent after 301174 commits
+innodb-serializable ledger clients=128    63149 commits/s  65617 completed/s  retries/request 0.00  request p50 1.60605ms  p99 7.015429ms
+elapsed=8.012178419s commits=505962 rolled_back=0 rejected=19777 retries=15 errors=0
+audit: ledger data consistent after 505962 commits
+innodb-serializable ledger clients=128      331 commits/s  331 completed/s  retries/request 0.03  request p50 381.604209ms  p99 767.356597ms
+elapsed=8.34991599s commits=2762 rolled_back=0 rejected=0 retries=82 errors=0
+audit: ledger data consistent after 2762 commits
+innodb-repeatable-read tpcc   clients=128      907 commits/s  911 completed/s  retries/request 0.00  request p50 22.039613ms  p99 353.410295ms
+elapsed=8.182192995s commits=7419 rolled_back=33 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 7419 commits
+innodb-repeatable-read tpcc   clients=128     5619 commits/s  5646 completed/s  retries/request 0.00  request p50 6.026867ms  p99 125.113587ms
+elapsed=8.13217408s commits=45694 rolled_back=219 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 45694 commits
+innodb-repeatable-read tpcc   clients=128      107 commits/s  107 completed/s  retries/request 0.00  request p50 559.207956ms  p99 2.647732905s
+elapsed=9.340932064s commits=995 rolled_back=8 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 995 commits
+innodb-repeatable-read users  clients=128   129074 commits/s  129074 completed/s  retries/request 0.00  request p50 541.779µs  p99 7.260789ms
+elapsed=8.018483086s commits=1034978 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=128    74516 commits/s  74516 completed/s  retries/request 0.00  request p50 180.466µs  p99 18.792593ms
+elapsed=8.025858353s commits=598054 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=128    42214 commits/s  42214 completed/s  retries/request 0.00  request p50 198.145µs  p99 31.308045ms
+elapsed=8.028291628s commits=338904 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=128    28972 commits/s  28972 completed/s  retries/request 0.00  request p50 270.583µs  p99 41.317401ms
+elapsed=8.039482007s commits=232918 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=128    60230 commits/s  60230 completed/s  retries/request 0.00  request p50 192.276µs  p99 19.340917ms
+elapsed=8.019480764s commits=483015 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read ledger clients=128     1731 commits/s  1731 completed/s  retries/request 0.03  request p50 70.55863ms  p99 156.000559ms
+elapsed=8.072351861s commits=13970 rolled_back=0 rejected=0 retries=483 errors=0
+audit: ledger data consistent after 13970 commits
+innodb-repeatable-read ledger clients=128    37053 commits/s  37387 completed/s  retries/request 0.00  request p50 2.78189ms  p99 11.85967ms
+elapsed=8.020487033s commits=297180 rolled_back=0 rejected=2681 retries=931 errors=0
+audit: ledger data consistent after 297180 commits
+innodb-repeatable-read ledger clients=128    63158 commits/s  65696 completed/s  retries/request 0.00  request p50 1.572536ms  p99 7.16947ms
+elapsed=8.015057538s commits=506218 rolled_back=0 rejected=20337 retries=15 errors=0
+audit: ledger data consistent after 506218 commits
+innodb-repeatable-read ledger clients=128      320 commits/s  320 completed/s  retries/request 0.04  request p50 387.117694ms  p99 792.077374ms
+elapsed=8.368320708s commits=2675 rolled_back=0 rejected=0 retries=102 errors=0
+audit: ledger data consistent after 2675 commits
+round=3 clients=128 system=main
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-main tpcc   clients=128     5421 commits/s  5447 completed/s  retries/request 0.02  request p50 3.105643ms  p99 165.957254ms
+elapsed=8.265461519s commits=44806 rolled_back=220 rejected=0 retries=966 errors=0
+audit: tpcc data consistent after 44806 commits
+celltnx-cell+delta-main tpcc   clients=128     8368 commits/s  8408 completed/s  retries/request 0.02  request p50 5.170063ms  p99 127.270026ms
+elapsed=8.048423452s commits=67347 rolled_back=328 rejected=0 retries=1217 errors=0
+audit: tpcc data consistent after 67347 commits
+celltnx-cell+delta-main tpcc   clients=128      302 commits/s  303 completed/s  retries/request 0.12  request p50 16.788829ms  p99 2.750882934s
+elapsed=9.327444279s commits=2814 rolled_back=10 rejected=0 retries=348 errors=0
+audit: tpcc data consistent after 2814 commits
+celltnx-cell+delta-main users  clients=128   127641 commits/s  127641 completed/s  retries/request 0.03  request p50 883.348µs  p99 3.649226ms
+elapsed=8.019984848s commits=1023682 rolled_back=0 rejected=0 retries=30290 errors=0
+celltnx-cell+delta-main users  clients=128   117030 commits/s  117030 completed/s  retries/request 0.07  request p50 565.989µs  p99 12.484689ms
+elapsed=8.019590647s commits=938536 rolled_back=0 rejected=0 retries=61668 errors=0
+celltnx-cell+delta-main users  clients=128   110167 commits/s  110167 completed/s  retries/request 0.07  request p50 441.861µs  p99 12.52175ms
+elapsed=8.017185264s commits=883229 rolled_back=0 rejected=0 retries=60845 errors=0
+celltnx-cell+delta-main users  clients=128    71312 commits/s  71312 completed/s  retries/request 0.00  request p50 288.425µs  p99 17.695029ms
+elapsed=8.026541795s commits=572388 rolled_back=0 rejected=0 retries=1400 errors=0
+celltnx-cell+delta-main users  clients=128   121725 commits/s  121725 completed/s  retries/request 0.39  request p50 667.78µs  p99 6.309821ms
+elapsed=8.018024492s commits=975998 rolled_back=0 rejected=0 retries=383742 errors=0
+celltnx-cell+delta-main ledger clients=128    72556 commits/s  73346 completed/s  retries/request 0.00  request p50 1.542306ms  p99 5.320554ms
+elapsed=8.013389647s commits=581418 rolled_back=0 rejected=6333 retries=0 errors=0
+audit: ledger data consistent after 581418 commits
+celltnx-cell+delta-main ledger clients=128    71498 commits/s  72182 completed/s  retries/request 0.00  request p50 1.571129ms  p99 5.375207ms
+elapsed=8.011535965s commits=572805 rolled_back=0 rejected=5484 retries=0 errors=0
+audit: ledger data consistent after 572805 commits
+celltnx-cell+delta-main ledger clients=128    70634 commits/s  73509 completed/s  retries/request 0.00  request p50 1.52212ms  p99 5.743722ms
+elapsed=8.012866978s commits=565983 rolled_back=0 rejected=23038 retries=0 errors=0
+audit: ledger data consistent after 565983 commits
+celltnx-cell+delta-main ledger clients=128    31336 commits/s  31580 completed/s  retries/request 0.00  request p50 3.799834ms  p99 6.735307ms
+elapsed=8.006414132s commits=250889 rolled_back=0 rejected=1954 retries=0 errors=0
+audit: ledger data consistent after 250889 commits
+round=1 clients=8 system=innodb
+8.4.13	1	1	1	cell+delta	0
+innodb-serializable ledger clients=8       1134 commits/s  1134 completed/s  retries/request 0.00  request p50 7.744986ms  p99 11.476994ms
+elapsed=8.008947356s commits=9081 rolled_back=0 rejected=0 retries=11 errors=0
+audit: ledger data consistent after 9081 commits
+innodb-serializable ledger clients=8      11609 commits/s  11782 completed/s  retries/request 0.00  request p50 425.257µs  p99 2.718357ms
+elapsed=8.002922273s commits=92907 rolled_back=0 rejected=1387 retries=0 errors=0
+audit: ledger data consistent after 92907 commits
+innodb-repeatable-read ledger clients=8       1267 commits/s  1267 completed/s  retries/request 0.00  request p50 6.558051ms  p99 10.909301ms
+elapsed=8.007864113s commits=10142 rolled_back=0 rejected=0 retries=18 errors=0
+audit: ledger data consistent after 10142 commits
+innodb-repeatable-read ledger clients=8      11215 commits/s  11379 completed/s  retries/request 0.00  request p50 526.111µs  p99 2.6369ms
+elapsed=8.001993773s commits=89743 rolled_back=0 rejected=1310 retries=1 errors=0
+audit: ledger data consistent after 89743 commits
+round=1 clients=8 system=main
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-main ledger clients=8       9048 commits/s  9065 completed/s  retries/request 0.00  request p50 573.315µs  p99 2.998235ms
+elapsed=8.002491999s commits=72409 rolled_back=0 rejected=130 retries=0 errors=0
+audit: ledger data consistent after 72409 commits
+celltnx-cell+delta-main ledger clients=8       8573 commits/s  8650 completed/s  retries/request 0.00  request p50 600.494µs  p99 3.040515ms
+elapsed=8.002477209s commits=68607 rolled_back=0 rejected=611 retries=0 errors=0
+audit: ledger data consistent after 68607 commits
+round=1 clients=8 system=stack
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-stack ledger clients=8       9728 commits/s  9748 completed/s  retries/request 0.00  request p50 530.506µs  p99 2.963573ms
+elapsed=8.001701466s commits=77844 rolled_back=0 rejected=159 retries=0 errors=0
+audit: ledger data consistent after 77844 commits
+celltnx-cell+delta-stack ledger clients=8       9357 commits/s  9471 completed/s  retries/request 0.00  request p50 557.369µs  p99 2.950288ms
+elapsed=8.00191536s commits=74873 rolled_back=0 rejected=917 retries=0 errors=0
+audit: ledger data consistent after 74873 commits
+round=2 clients=8 system=main
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-main ledger clients=8       9183 commits/s  9200 completed/s  retries/request 0.00  request p50 552.974µs  p99 2.988331ms
+elapsed=8.002293289s commits=73489 rolled_back=0 rejected=132 retries=0 errors=0
+audit: ledger data consistent after 73489 commits
+celltnx-cell+delta-main ledger clients=8       7679 commits/s  7752 completed/s  retries/request 0.00  request p50 712.826µs  p99 3.067681ms
+elapsed=8.002489194s commits=61449 rolled_back=0 rejected=589 retries=0 errors=0
+audit: ledger data consistent after 61449 commits
+round=2 clients=8 system=stack
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-stack ledger clients=8       9202 commits/s  9216 completed/s  retries/request 0.00  request p50 559.26µs  p99 3.013434ms
+elapsed=8.002535716s commits=73639 rolled_back=0 rejected=112 retries=0 errors=0
+audit: ledger data consistent after 73639 commits
+celltnx-cell+delta-stack ledger clients=8      10508 commits/s  10643 completed/s  retries/request 0.00  request p50 448.463µs  p99 2.897391ms
+elapsed=8.002179041s commits=84087 rolled_back=0 rejected=1084 retries=0 errors=0
+audit: ledger data consistent after 84087 commits
+round=2 clients=8 system=innodb
+8.4.13	1	1	1	cell+delta	0
+innodb-serializable ledger clients=8       1056 commits/s  1056 completed/s  retries/request 0.00  request p50 8.286359ms  p99 11.981626ms
+elapsed=8.006393488s commits=8458 rolled_back=0 rejected=0 retries=15 errors=0
+audit: ledger data consistent after 8458 commits
+innodb-serializable ledger clients=8      10043 commits/s  10165 completed/s  retries/request 0.00  request p50 591.194µs  p99 2.794472ms
+elapsed=8.002845839s commits=80374 rolled_back=0 rejected=973 retries=0 errors=0
+audit: ledger data consistent after 80374 commits
+innodb-repeatable-read ledger clients=8       1054 commits/s  1054 completed/s  retries/request 0.00  request p50 7.989779ms  p99 11.712267ms
+elapsed=8.005549961s commits=8436 rolled_back=0 rejected=0 retries=19 errors=0
+audit: ledger data consistent after 8436 commits
+innodb-repeatable-read ledger clients=8      12491 commits/s  12721 completed/s  retries/request 0.00  request p50 355.395µs  p99 2.597962ms
+elapsed=8.002866662s commits=99962 rolled_back=0 rejected=1843 retries=0 errors=0
+audit: ledger data consistent after 99962 commits
+round=3 clients=8 system=stack
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-stack ledger clients=8       9115 commits/s  9137 completed/s  retries/request 0.00  request p50 572.666µs  p99 2.978095ms
+elapsed=8.002608878s commits=72943 rolled_back=0 rejected=175 retries=0 errors=0
+audit: ledger data consistent after 72943 commits
+celltnx-cell+delta-stack ledger clients=8       9013 commits/s  9123 completed/s  retries/request 0.00  request p50 573.072µs  p99 2.999388ms
+elapsed=8.001727067s commits=72121 rolled_back=0 rejected=880 retries=0 errors=0
+audit: ledger data consistent after 72121 commits
+round=3 clients=8 system=innodb
+8.4.13	1	1	1	cell+delta	0
+innodb-serializable ledger clients=8        952 commits/s  952 completed/s  retries/request 0.00  request p50 8.90704ms  p99 11.894712ms
+elapsed=8.007200837s commits=7625 rolled_back=0 rejected=0 retries=10 errors=0
+audit: ledger data consistent after 7625 commits
+innodb-serializable ledger clients=8      11296 commits/s  11451 completed/s  retries/request 0.00  request p50 530.714µs  p99 2.639677ms
+elapsed=8.002686871s commits=90397 rolled_back=0 rejected=1242 retries=0 errors=0
+audit: ledger data consistent after 90397 commits
+innodb-repeatable-read ledger clients=8       1225 commits/s  1225 completed/s  retries/request 0.00  request p50 6.989323ms  p99 11.202868ms
+elapsed=8.00844536s commits=9809 rolled_back=0 rejected=0 retries=16 errors=0
+audit: ledger data consistent after 9809 commits
+innodb-repeatable-read ledger clients=8      11283 commits/s  11452 completed/s  retries/request 0.00  request p50 486.262µs  p99 2.685664ms
+elapsed=8.001794432s commits=90281 rolled_back=0 rejected=1357 retries=0 errors=0
+audit: ledger data consistent after 90281 commits
+round=3 clients=8 system=main
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-main ledger clients=8       8635 commits/s  8655 completed/s  retries/request 0.00  request p50 596.076µs  p99 3.039998ms
+elapsed=8.002249476s commits=69102 rolled_back=0 rejected=158 retries=0 errors=0
+audit: ledger data consistent after 69102 commits
+celltnx-cell+delta-main ledger clients=8       8320 commits/s  8402 completed/s  retries/request 0.00  request p50 627.667µs  p99 3.009564ms
+elapsed=8.003035572s commits=66586 rolled_back=0 rejected=656 retries=0 errors=0
+audit: ledger data consistent after 66586 commits
+round=1 clients=256 system=innodb
+8.4.13	1	1	1	cell+delta	0
+innodb-serializable ledger clients=256     1457 commits/s  1457 completed/s  retries/request 0.07  request p50 168.318987ms  p99 392.08502ms
+elapsed=8.168249443s commits=11900 rolled_back=0 rejected=0 retries=798 errors=0
+audit: ledger data consistent after 11900 commits
+innodb-serializable ledger clients=256    47524 commits/s  49191 completed/s  retries/request 0.00  request p50 3.579045ms  p99 23.503009ms
+elapsed=8.011204281s commits=380727 rolled_back=0 rejected=13353 retries=54 errors=0
+audit: ledger data consistent after 380727 commits
+innodb-repeatable-read ledger clients=256     1444 commits/s  1444 completed/s  retries/request 0.06  request p50 170.298533ms  p99 373.881921ms
+elapsed=8.181766882s commits=11818 rolled_back=0 rejected=0 retries=745 errors=0
+audit: ledger data consistent after 11818 commits
+innodb-repeatable-read ledger clients=256    45797 commits/s  47374 completed/s  retries/request 0.00  request p50 3.606486ms  p99 25.424392ms
+elapsed=8.009243729s commits=366799 rolled_back=0 rejected=12632 retries=48 errors=0
+audit: ledger data consistent after 366799 commits
+round=1 clients=256 system=main
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-main ledger clients=256    76894 commits/s  77653 completed/s  retries/request 0.00  request p50 2.999012ms  p99 11.095752ms
+elapsed=8.022121322s commits=616852 rolled_back=0 rejected=6091 retries=0 errors=0
+audit: ledger data consistent after 616852 commits
+celltnx-cell+delta-main ledger clients=256    73128 commits/s  75958 completed/s  retries/request 0.00  request p50 3.129457ms  p99 11.450886ms
+elapsed=8.0143896s commits=586078 rolled_back=0 rejected=22682 retries=0 errors=0
+audit: ledger data consistent after 586078 commits
+round=1 clients=256 system=stack
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-stack ledger clients=256    76436 commits/s  77228 completed/s  retries/request 0.00  request p50 3.016296ms  p99 11.123788ms
+elapsed=8.02348422s commits=613286 rolled_back=0 rejected=6351 retries=0 errors=0
+audit: ledger data consistent after 613286 commits
+celltnx-cell+delta-stack ledger clients=256    74723 commits/s  77770 completed/s  retries/request 0.00  request p50 3.044191ms  p99 11.030549ms
+elapsed=8.015870924s commits=598966 rolled_back=0 rejected=24432 retries=0 errors=0
+audit: ledger data consistent after 598966 commits
+round=2 clients=256 system=main
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-main ledger clients=256    76366 commits/s  77149 completed/s  retries/request 0.00  request p50 3.007062ms  p99 11.058944ms
+elapsed=8.02927305s commits=613161 rolled_back=0 rejected=6286 retries=0 errors=0
+audit: ledger data consistent after 613161 commits
+celltnx-cell+delta-main ledger clients=256    73617 commits/s  76657 completed/s  retries/request 0.00  request p50 3.06762ms  p99 11.184106ms
+elapsed=8.025639638s commits=590825 rolled_back=0 rejected=24400 retries=0 errors=0
+audit: ledger data consistent after 590825 commits
+round=2 clients=256 system=stack
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-stack ledger clients=256    76100 commits/s  76863 completed/s  retries/request 0.00  request p50 3.020926ms  p99 11.064761ms
+elapsed=8.02426637s commits=610645 rolled_back=0 rejected=6125 retries=0 errors=0
+audit: ledger data consistent after 610645 commits
+celltnx-cell+delta-stack ledger clients=256    73096 commits/s  75982 completed/s  retries/request 0.00  request p50 3.092865ms  p99 11.391018ms
+elapsed=8.01858927s commits=586123 rolled_back=0 rejected=23143 retries=0 errors=0
+audit: ledger data consistent after 586123 commits
+round=2 clients=256 system=innodb
+8.4.13	1	1	1	cell+delta	0
+innodb-serializable ledger clients=256     1548 commits/s  1548 completed/s  retries/request 0.07  request p50 160.027843ms  p99 377.270166ms
+elapsed=8.162019303s commits=12631 rolled_back=0 rejected=0 retries=836 errors=0
+audit: ledger data consistent after 12631 commits
+innodb-serializable ledger clients=256    46265 commits/s  47860 completed/s  retries/request 0.00  request p50 3.492524ms  p99 25.451159ms
+elapsed=8.009130684s commits=370540 rolled_back=0 rejected=12780 retries=48 errors=0
+audit: ledger data consistent after 370540 commits
+innodb-repeatable-read ledger clients=256     1553 commits/s  1553 completed/s  retries/request 0.07  request p50 156.930788ms  p99 368.530719ms
+elapsed=8.118145272s commits=12611 rolled_back=0 rejected=0 retries=838 errors=0
+audit: ledger data consistent after 12611 commits
+innodb-repeatable-read ledger clients=256    46243 commits/s  47908 completed/s  retries/request 0.00  request p50 3.531509ms  p99 24.797726ms
+elapsed=8.011700702s commits=370489 rolled_back=0 rejected=13333 retries=44 errors=0
+audit: ledger data consistent after 370489 commits
+round=3 clients=256 system=stack
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-stack ledger clients=256    76068 commits/s  76843 completed/s  retries/request 0.00  request p50 3.040322ms  p99 11.221598ms
+elapsed=8.024508183s commits=610406 rolled_back=0 rejected=6221 retries=0 errors=0
+audit: ledger data consistent after 610406 commits
+celltnx-cell+delta-stack ledger clients=256    73841 commits/s  76859 completed/s  retries/request 0.00  request p50 3.065175ms  p99 11.226681ms
+elapsed=8.015149898s commits=591844 rolled_back=0 rejected=24191 retries=0 errors=0
+audit: ledger data consistent after 591844 commits
+round=3 clients=256 system=innodb
+8.4.13	1	1	1	cell+delta	0
+innodb-serializable ledger clients=256     1476 commits/s  1476 completed/s  retries/request 0.06  request p50 165.469852ms  p99 382.860345ms
+elapsed=8.208907355s commits=12117 rolled_back=0 rejected=0 retries=784 errors=0
+audit: ledger data consistent after 12117 commits
+innodb-serializable ledger clients=256    47771 commits/s  49506 completed/s  retries/request 0.00  request p50 3.556911ms  p99 23.21992ms
+elapsed=8.010801573s commits=382684 rolled_back=0 rejected=13899 retries=48 errors=0
+audit: ledger data consistent after 382684 commits
+innodb-repeatable-read ledger clients=256     1517 commits/s  1517 completed/s  retries/request 0.07  request p50 161.578659ms  p99 390.685524ms
+elapsed=8.164178738s commits=12381 rolled_back=0 rejected=0 retries=826 errors=0
+audit: ledger data consistent after 12381 commits
+innodb-repeatable-read ledger clients=256    45883 commits/s  47450 completed/s  retries/request 0.00  request p50 3.529636ms  p99 25.577031ms
+elapsed=8.011157968s commits=367576 rolled_back=0 rejected=12557 retries=36 errors=0
+audit: ledger data consistent after 367576 commits
+round=3 clients=256 system=main
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-main ledger clients=256    76669 commits/s  77383 completed/s  retries/request 0.00  request p50 3.019357ms  p99 11.161935ms
+elapsed=8.025767218s commits=615331 rolled_back=0 rejected=5726 retries=0 errors=0
+audit: ledger data consistent after 615331 commits
+celltnx-cell+delta-main ledger clients=256    73794 commits/s  76735 completed/s  retries/request 0.00  request p50 3.064343ms  p99 11.175452ms
+elapsed=8.013521752s commits=591348 rolled_back=0 rejected=23567 retries=0 errors=0
+audit: ledger data consistent after 591348 commits
+round=1 clients=32 system=innodb
+8.4.13	1	1	1	cell+delta	0
+innodb-serializable tpcc   clients=32       568 commits/s  570 completed/s  retries/request 0.00  request p50 58.49248ms  p99 103.2319ms
+elapsed=8.04580859s commits=4569 rolled_back=21 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 4569 commits
+innodb-serializable tpcc   clients=32      1949 commits/s  1958 completed/s  retries/request 0.00  request p50 14.95538ms  p99 43.862499ms
+elapsed=8.030407705s commits=15654 rolled_back=70 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 15654 commits
+innodb-serializable tpcc   clients=32        82 commits/s  82 completed/s  retries/request 0.00  request p50 398.691366ms  p99 687.888281ms
+elapsed=8.445408014s commits=690 rolled_back=2 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 690 commits
+innodb-serializable users  clients=32     97988 commits/s  97988 completed/s  retries/request 0.00  request p50 192.083µs  p99 1.517567ms
+elapsed=8.018226847s commits=785693 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=32    102128 commits/s  102128 completed/s  retries/request 0.00  request p50 147.264µs  p99 1.847005ms
+elapsed=8.019138797s commits=818982 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=32     54998 commits/s  54998 completed/s  retries/request 0.00  request p50 143.965µs  p99 6.764276ms
+elapsed=8.009121645s commits=440485 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=32     29198 commits/s  29198 completed/s  retries/request 0.00  request p50 249.537µs  p99 11.305203ms
+elapsed=8.014797264s commits=234020 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=32     98929 commits/s  98929 completed/s  retries/request 0.00  request p50 137.547µs  p99 2.452238ms
+elapsed=8.014761714s commits=792893 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable ledger clients=32      1191 commits/s  1191 completed/s  retries/request 0.01  request p50 28.750043ms  p99 37.051854ms
+elapsed=8.027211876s commits=9558 rolled_back=0 rejected=0 retries=55 errors=0
+audit: ledger data consistent after 9558 commits
+innodb-serializable ledger clients=32     38994 commits/s  39327 completed/s  retries/request 0.00  request p50 512.056µs  p99 4.921503ms
+elapsed=8.007196817s commits=312234 rolled_back=0 rejected=2667 retries=191 errors=0
+audit: ledger data consistent after 312234 commits
+innodb-serializable ledger clients=32     48120 commits/s  49780 completed/s  retries/request 0.00  request p50 480.785µs  p99 2.342407ms
+elapsed=8.007439243s commits=385321 rolled_back=0 rejected=13290 retries=5 errors=0
+audit: ledger data consistent after 385321 commits
+innodb-serializable ledger clients=32       319 commits/s  319 completed/s  retries/request 0.01  request p50 99.765527ms  p99 115.689032ms
+elapsed=8.09701605s commits=2581 rolled_back=0 rejected=0 retries=21 errors=0
+audit: ledger data consistent after 2581 commits
+innodb-repeatable-read tpcc   clients=32       892 commits/s  897 completed/s  retries/request 0.00  request p50 15.209654ms  p99 106.317242ms
+elapsed=8.02907254s commits=7162 rolled_back=39 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 7162 commits
+innodb-repeatable-read tpcc   clients=32      3701 commits/s  3722 completed/s  retries/request 0.00  request p50 5.562685ms  p99 37.050799ms
+elapsed=8.016772518s commits=29673 rolled_back=164 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 29673 commits
+innodb-repeatable-read tpcc   clients=32        95 commits/s  95 completed/s  retries/request 0.00  request p50 242.485909ms  p99 729.10938ms
+elapsed=8.336858758s commits=789 rolled_back=0 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 789 commits
+innodb-repeatable-read users  clients=32    108410 commits/s  108410 completed/s  retries/request 0.00  request p50 175.469µs  p99 1.243672ms
+elapsed=8.02196551s commits=869661 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=32    100149 commits/s  100149 completed/s  retries/request 0.00  request p50 147.599µs  p99 1.860744ms
+elapsed=8.017213628s commits=802912 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=32     55907 commits/s  55907 completed/s  retries/request 0.00  request p50 144.3µs  p99 6.499172ms
+elapsed=8.009237235s commits=447769 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=32     29241 commits/s  29241 completed/s  retries/request 0.00  request p50 251.733µs  p99 11.250013ms
+elapsed=8.009409736s commits=234206 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=32     98383 commits/s  98383 completed/s  retries/request 0.00  request p50 136.451µs  p99 2.332745ms
+elapsed=8.015811726s commits=788621 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read ledger clients=32      1404 commits/s  1404 completed/s  retries/request 0.01  request p50 23.581825ms  p99 36.733275ms
+elapsed=8.029029152s commits=11270 rolled_back=0 rejected=0 retries=76 errors=0
+audit: ledger data consistent after 11270 commits
+innodb-repeatable-read ledger clients=32     39954 commits/s  40339 completed/s  retries/request 0.00  request p50 510.834µs  p99 4.196427ms
+elapsed=8.00700755s commits=319911 rolled_back=0 rejected=3086 retries=197 errors=0
+audit: ledger data consistent after 319911 commits
+innodb-repeatable-read ledger clients=32     48870 commits/s  50538 completed/s  retries/request 0.00  request p50 481.192µs  p99 2.143697ms
+elapsed=8.00899038s commits=391403 rolled_back=0 rejected=13358 retries=3 errors=0
+audit: ledger data consistent after 391403 commits
+innodb-repeatable-read ledger clients=32       322 commits/s  322 completed/s  retries/request 0.00  request p50 99.46367ms  p99 114.67791ms
+elapsed=8.07794458s commits=2604 rolled_back=0 rejected=0 retries=13 errors=0
+audit: ledger data consistent after 2604 commits
+round=1 clients=32 system=main
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-main tpcc   clients=32      3361 commits/s  3379 completed/s  retries/request 0.02  request p50 3.210983ms  p99 75.38441ms
+elapsed=8.038178845s commits=27014 rolled_back=150 rejected=0 retries=452 errors=0
+audit: tpcc data consistent after 27014 commits
+celltnx-cell+delta-main tpcc   clients=32      4515 commits/s  4537 completed/s  retries/request 0.01  request p50 4.771589ms  p99 32.891296ms
+elapsed=8.022000763s commits=36217 rolled_back=181 rejected=0 retries=347 errors=0
+audit: tpcc data consistent after 36217 commits
+celltnx-cell+delta-main tpcc   clients=32       253 commits/s  255 completed/s  retries/request 0.02  request p50 53.321409ms  p99 907.585336ms
+elapsed=8.394500649s commits=2123 rolled_back=15 rejected=0 retries=48 errors=0
+audit: tpcc data consistent after 2123 commits
+celltnx-cell+delta-main users  clients=32    111854 commits/s  111854 completed/s  retries/request 0.00  request p50 208.312µs  p99 1.146285ms
+elapsed=8.018004331s commits=896847 rolled_back=0 rejected=0 retries=2577 errors=0
+celltnx-cell+delta-main users  clients=32    105984 commits/s  105984 completed/s  retries/request 0.02  request p50 204.717µs  p99 1.430545ms
+elapsed=8.015360508s commits=849502 rolled_back=0 rejected=0 retries=18025 errors=0
+celltnx-cell+delta-main users  clients=32    100475 commits/s  100475 completed/s  retries/request 0.03  request p50 204.238µs  p99 1.632041ms
+elapsed=8.016232639s commits=805429 rolled_back=0 rejected=0 retries=25749 errors=0
+celltnx-cell+delta-main users  clients=32     69329 commits/s  69329 completed/s  retries/request 0.00  request p50 274.111µs  p99 3.796169ms
+elapsed=8.011079993s commits=555402 rolled_back=0 rejected=0 retries=1348 errors=0
+celltnx-cell+delta-main users  clients=32     94344 commits/s  94344 completed/s  retries/request 0.10  request p50 178.639µs  p99 2.174231ms
+elapsed=8.016093867s commits=756272 rolled_back=0 rejected=0 retries=72216 errors=0
+celltnx-cell+delta-main ledger clients=32     54741 commits/s  55312 completed/s  retries/request 0.00  request p50 518.083µs  p99 1.55958ms
+elapsed=8.008665378s commits=438399 rolled_back=0 rejected=4577 retries=0 errors=0
+audit: ledger data consistent after 438399 commits
+celltnx-cell+delta-main ledger clients=32     53010 commits/s  53524 completed/s  retries/request 0.00  request p50 526.658µs  p99 1.725099ms
+elapsed=8.009159668s commits=424563 rolled_back=0 rejected=4123 retries=0 errors=0
+audit: ledger data consistent after 424563 commits
+celltnx-cell+delta-main ledger clients=32     51606 commits/s  53644 completed/s  retries/request 0.00  request p50 526.396µs  p99 1.723069ms
+elapsed=8.008695547s commits=413294 rolled_back=0 rejected=16326 retries=0 errors=0
+audit: ledger data consistent after 413294 commits
+celltnx-cell+delta-main ledger clients=32      7002 commits/s  7007 completed/s  retries/request 0.00  request p50 4.55293ms  p99 5.886228ms
+elapsed=8.006095677s commits=56058 rolled_back=0 rejected=39 retries=0 errors=0
+audit: ledger data consistent after 56058 commits
+round=1 clients=32 system=stack
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-stack tpcc   clients=32      3207 commits/s  3224 completed/s  retries/request 0.02  request p50 3.360577ms  p99 75.04338ms
+elapsed=8.072826923s commits=25892 rolled_back=136 rejected=0 retries=528 errors=0
+audit: tpcc data consistent after 25892 commits
+celltnx-cell+delta-stack tpcc   clients=32      4604 commits/s  4628 completed/s  retries/request 0.01  request p50 4.612879ms  p99 31.636443ms
+elapsed=8.011547204s commits=36887 rolled_back=188 rejected=0 retries=367 errors=0
+audit: tpcc data consistent after 36887 commits
+celltnx-cell+delta-stack tpcc   clients=32       265 commits/s  267 completed/s  retries/request 0.03  request p50 45.909589ms  p99 823.143364ms
+elapsed=8.461875794s commits=2244 rolled_back=19 rejected=0 retries=60 errors=0
+audit: tpcc data consistent after 2244 commits
+celltnx-cell+delta-stack users  clients=32    113318 commits/s  113318 completed/s  retries/request 0.00  request p50 203.675µs  p99 1.124145ms
+elapsed=8.017308727s commits=908502 rolled_back=0 rejected=0 retries=2421 errors=0
+celltnx-cell+delta-stack users  clients=32    107301 commits/s  107301 completed/s  retries/request 0.02  request p50 200.919µs  p99 1.398361ms
+elapsed=8.018626446s commits=860410 rolled_back=0 rejected=0 retries=17482 errors=0
+celltnx-cell+delta-stack users  clients=32    103269 commits/s  103269 completed/s  retries/request 0.03  request p50 200.209µs  p99 1.56653ms
+elapsed=8.017238948s commits=827936 rolled_back=0 rejected=0 retries=25246 errors=0
+celltnx-cell+delta-stack users  clients=32     72201 commits/s  72201 completed/s  retries/request 0.00  request p50 272.271µs  p99 3.451171ms
+elapsed=8.012557015s commits=578513 rolled_back=0 rejected=0 retries=1359 errors=0
+celltnx-cell+delta-stack users  clients=32     94064 commits/s  94064 completed/s  retries/request 0.09  request p50 178.711µs  p99 2.174484ms
+elapsed=8.015983663s commits=754018 rolled_back=0 rejected=0 retries=71228 errors=0
+celltnx-cell+delta-stack ledger clients=32     53623 commits/s  54165 completed/s  retries/request 0.00  request p50 515.65µs  p99 1.755372ms
+elapsed=8.008815138s commits=429455 rolled_back=0 rejected=4346 retries=0 errors=0
+audit: ledger data consistent after 429455 commits
+celltnx-cell+delta-stack ledger clients=32     53207 commits/s  53725 completed/s  retries/request 0.00  request p50 527.827µs  p99 1.676409ms
+elapsed=8.007888616s commits=426074 rolled_back=0 rejected=4149 retries=0 errors=0
+audit: ledger data consistent after 426074 commits
+celltnx-cell+delta-stack ledger clients=32     51360 commits/s  53134 completed/s  retries/request 0.00  request p50 527.206µs  p99 1.811488ms
+elapsed=8.009152482s commits=411349 rolled_back=0 rejected=14213 retries=0 errors=0
+audit: ledger data consistent after 411349 commits
+celltnx-cell+delta-stack ledger clients=32      6969 commits/s  6980 completed/s  retries/request 0.00  request p50 4.563675ms  p99 5.925412ms
+elapsed=8.006056114s commits=55792 rolled_back=0 rejected=90 retries=0 errors=0
+audit: ledger data consistent after 55792 commits
+round=2 clients=32 system=main
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-main tpcc   clients=32      3181 commits/s  3197 completed/s  retries/request 0.02  request p50 3.388871ms  p99 77.881521ms
+elapsed=8.036950359s commits=25569 rolled_back=129 rejected=0 retries=458 errors=0
+audit: tpcc data consistent after 25569 commits
+celltnx-cell+delta-main tpcc   clients=32      4592 commits/s  4614 completed/s  retries/request 0.01  request p50 4.595771ms  p99 32.647682ms
+elapsed=8.018170642s commits=36820 rolled_back=172 rejected=0 retries=396 errors=0
+audit: tpcc data consistent after 36820 commits
+celltnx-cell+delta-main tpcc   clients=32       248 commits/s  249 completed/s  retries/request 0.03  request p50 50.466168ms  p99 977.568227ms
+elapsed=8.31142129s commits=2063 rolled_back=9 rejected=0 retries=52 errors=0
+audit: tpcc data consistent after 2063 commits
+celltnx-cell+delta-main users  clients=32    111344 commits/s  111344 completed/s  retries/request 0.00  request p50 208.749µs  p99 1.161502ms
+elapsed=8.0178541s commits=892737 rolled_back=0 rejected=0 retries=2570 errors=0
+celltnx-cell+delta-main users  clients=32    105461 commits/s  105461 completed/s  retries/request 0.02  request p50 204.277µs  p99 1.443557ms
+elapsed=8.017526547s commits=845536 rolled_back=0 rejected=0 retries=17787 errors=0
+celltnx-cell+delta-main users  clients=32    100507 commits/s  100507 completed/s  retries/request 0.03  request p50 204.801µs  p99 1.621885ms
+elapsed=8.016489276s commits=805715 rolled_back=0 rejected=0 retries=25431 errors=0
+celltnx-cell+delta-main users  clients=32     71518 commits/s  71518 completed/s  retries/request 0.00  request p50 273.001µs  p99 3.52884ms
+elapsed=8.012559167s commits=573039 rolled_back=0 rejected=0 retries=1406 errors=0
+celltnx-cell+delta-main users  clients=32     92144 commits/s  92144 completed/s  retries/request 0.09  request p50 180.892µs  p99 2.215199ms
+elapsed=8.017994051s commits=738809 rolled_back=0 rejected=0 retries=70028 errors=0
+celltnx-cell+delta-main ledger clients=32     54062 commits/s  54605 completed/s  retries/request 0.00  request p50 516.809µs  p99 1.6855ms
+elapsed=8.009240583s commits=432992 rolled_back=0 rejected=4353 retries=0 errors=0
+audit: ledger data consistent after 432992 commits
+celltnx-cell+delta-main ledger clients=32     53138 commits/s  53638 completed/s  retries/request 0.00  request p50 525.115µs  p99 1.727154ms
+elapsed=8.01002235s commits=425639 rolled_back=0 rejected=4001 retries=0 errors=0
+audit: ledger data consistent after 425639 commits
+celltnx-cell+delta-main ledger clients=32     52570 commits/s  54513 completed/s  retries/request 0.00  request p50 521.462µs  p99 1.661602ms
+elapsed=8.008306076s commits=420997 rolled_back=0 rejected=15563 retries=0 errors=0
+audit: ledger data consistent after 420997 commits
+celltnx-cell+delta-main ledger clients=32      6959 commits/s  6965 completed/s  retries/request 0.00  request p50 4.571942ms  p99 6.000101ms
+elapsed=8.006441501s commits=55714 rolled_back=0 rejected=52 retries=0 errors=0
+audit: ledger data consistent after 55714 commits
+round=2 clients=32 system=stack
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-stack tpcc   clients=32      3282 commits/s  3300 completed/s  retries/request 0.02  request p50 3.387176ms  p99 74.064562ms
+elapsed=8.030110107s commits=26354 rolled_back=147 rejected=0 retries=492 errors=0
+audit: tpcc data consistent after 26354 commits
+celltnx-cell+delta-stack tpcc   clients=32      4503 commits/s  4528 completed/s  retries/request 0.01  request p50 4.701209ms  p99 33.019622ms
+elapsed=8.010192615s commits=36066 rolled_back=201 rejected=0 retries=356 errors=0
+audit: tpcc data consistent after 36066 commits
+celltnx-cell+delta-stack tpcc   clients=32       265 commits/s  266 completed/s  retries/request 0.02  request p50 16.742147ms  p99 914.067246ms
+elapsed=8.421115556s commits=2229 rolled_back=8 rejected=0 retries=49 errors=0
+audit: tpcc data consistent after 2229 commits
+celltnx-cell+delta-stack users  clients=32    111212 commits/s  111212 completed/s  retries/request 0.00  request p50 206.872µs  p99 1.164826ms
+elapsed=8.018808639s commits=891790 rolled_back=0 rejected=0 retries=2345 errors=0
+celltnx-cell+delta-stack users  clients=32    105977 commits/s  105977 completed/s  retries/request 0.02  request p50 202.304µs  p99 1.434525ms
+elapsed=8.015311746s commits=849442 rolled_back=0 rejected=0 retries=17499 errors=0
+celltnx-cell+delta-stack users  clients=32    101349 commits/s  101349 completed/s  retries/request 0.03  request p50 202.684µs  p99 1.607759ms
+elapsed=8.017319631s commits=812544 rolled_back=0 rejected=0 retries=24799 errors=0
+celltnx-cell+delta-stack users  clients=32     71461 commits/s  71461 completed/s  retries/request 0.00  request p50 273.101µs  p99 3.482956ms
+elapsed=8.012522971s commits=572582 rolled_back=0 rejected=0 retries=1412 errors=0
+celltnx-cell+delta-stack users  clients=32     94446 commits/s  94446 completed/s  retries/request 0.10  request p50 175.941µs  p99 2.214899ms
+elapsed=8.014898789s commits=756974 rolled_back=0 rejected=0 retries=72330 errors=0
+celltnx-cell+delta-stack ledger clients=32     53130 commits/s  53656 completed/s  retries/request 0.00  request p50 526.462µs  p99 1.695196ms
+elapsed=8.008782566s commits=425507 rolled_back=0 rejected=4214 retries=0 errors=0
+audit: ledger data consistent after 425507 commits
+celltnx-cell+delta-stack ledger clients=32     54465 commits/s  55024 completed/s  retries/request 0.00  request p50 523.74µs  p99 1.546224ms
+elapsed=8.008056742s commits=436158 rolled_back=0 rejected=4479 retries=0 errors=0
+audit: ledger data consistent after 436158 commits
+celltnx-cell+delta-stack ledger clients=32     50462 commits/s  52280 completed/s  retries/request 0.00  request p50 531.311µs  p99 1.849564ms
+elapsed=8.008292555s commits=404112 rolled_back=0 rejected=14561 retries=0 errors=0
+audit: ledger data consistent after 404112 commits
+celltnx-cell+delta-stack ledger clients=32      6930 commits/s  6938 completed/s  retries/request 0.00  request p50 4.583671ms  p99 5.984703ms
+elapsed=8.007089037s commits=55487 rolled_back=0 rejected=65 retries=0 errors=0
+audit: ledger data consistent after 55487 commits
+round=2 clients=32 system=innodb
+8.4.13	1	1	1	cell+delta	0
+innodb-serializable tpcc   clients=32       530 commits/s  533 completed/s  retries/request 0.00  request p50 61.316554ms  p99 110.75698ms
+elapsed=8.086547316s commits=4286 rolled_back=25 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 4286 commits
+innodb-serializable tpcc   clients=32      1895 commits/s  1904 completed/s  retries/request 0.00  request p50 15.585201ms  p99 43.78302ms
+elapsed=8.018298608s commits=15191 rolled_back=79 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 15191 commits
+innodb-serializable tpcc   clients=32        79 commits/s  79 completed/s  retries/request 0.00  request p50 419.683507ms  p99 736.007648ms
+elapsed=8.434433474s commits=665 rolled_back=2 rejected=0 retries=1 errors=0
+audit: tpcc data consistent after 665 commits
+innodb-serializable users  clients=32     96423 commits/s  96423 completed/s  retries/request 0.00  request p50 193.697µs  p99 1.52326ms
+elapsed=8.017251667s commits=773050 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=32    100900 commits/s  100900 completed/s  retries/request 0.00  request p50 147.571µs  p99 1.860283ms
+elapsed=8.017244145s commits=808942 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=32     52003 commits/s  52003 completed/s  retries/request 0.00  request p50 146.506µs  p99 7.14917ms
+elapsed=8.007108719s commits=416396 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=32     27664 commits/s  27664 completed/s  retries/request 0.00  request p50 258.333µs  p99 11.855362ms
+elapsed=8.008663048s commits=221549 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=32    102127 commits/s  102127 completed/s  retries/request 0.00  request p50 136.626µs  p99 2.228956ms
+elapsed=8.017051178s commits=818760 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable ledger clients=32      1358 commits/s  1358 completed/s  retries/request 0.01  request p50 24.058744ms  p99 39.046069ms
+elapsed=8.033388823s commits=10908 rolled_back=0 rejected=0 retries=73 errors=0
+audit: ledger data consistent after 10908 commits
+innodb-serializable ledger clients=32     38757 commits/s  39084 completed/s  retries/request 0.00  request p50 509.688µs  p99 5.043847ms
+elapsed=8.016383076s commits=310688 rolled_back=0 rejected=2621 retries=176 errors=0
+audit: ledger data consistent after 310688 commits
+innodb-serializable ledger clients=32     47299 commits/s  49003 completed/s  retries/request 0.00  request p50 463.985µs  p99 2.432968ms
+elapsed=8.006629306s commits=378702 rolled_back=0 rejected=13650 retries=3 errors=0
+audit: ledger data consistent after 378702 commits
+innodb-serializable ledger clients=32       323 commits/s  323 completed/s  retries/request 0.01  request p50 98.881319ms  p99 113.791636ms
+elapsed=8.083550811s commits=2613 rolled_back=0 rejected=0 retries=23 errors=0
+audit: ledger data consistent after 2613 commits
+innodb-repeatable-read tpcc   clients=32       890 commits/s  896 completed/s  retries/request 0.00  request p50 15.799863ms  p99 101.037236ms
+elapsed=8.039701445s commits=7159 rolled_back=41 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 7159 commits
+innodb-repeatable-read tpcc   clients=32      3705 commits/s  3725 completed/s  retries/request 0.00  request p50 5.59011ms  p99 41.734627ms
+elapsed=8.033047496s commits=29765 rolled_back=155 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 29765 commits
+innodb-repeatable-read tpcc   clients=32        97 commits/s  98 completed/s  retries/request 0.00  request p50 142.501102ms  p99 810.517333ms
+elapsed=8.322321608s commits=806 rolled_back=8 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 806 commits
+innodb-repeatable-read users  clients=32    106125 commits/s  106125 completed/s  retries/request 0.00  request p50 174.991µs  p99 1.239564ms
+elapsed=8.069742521s commits=856401 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=32    104190 commits/s  104190 completed/s  retries/request 0.00  request p50 148.128µs  p99 1.809428ms
+elapsed=8.017550025s commits=835349 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=32     53885 commits/s  53885 completed/s  retries/request 0.00  request p50 144.588µs  p99 6.915138ms
+elapsed=8.0098917s commits=431611 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=32     30188 commits/s  30188 completed/s  retries/request 0.00  request p50 243.075µs  p99 11.540813ms
+elapsed=8.016131885s commits=241987 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=32    100038 commits/s  100038 completed/s  retries/request 0.00  request p50 136.825µs  p99 2.438695ms
+elapsed=8.016901995s commits=801991 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read ledger clients=32      1155 commits/s  1155 completed/s  retries/request 0.01  request p50 29.730431ms  p99 38.895926ms
+elapsed=8.033907043s commits=9283 rolled_back=0 rejected=0 retries=72 errors=0
+audit: ledger data consistent after 9283 commits
+innodb-repeatable-read ledger clients=32     39230 commits/s  39567 completed/s  retries/request 0.00  request p50 503.878µs  p99 5.145733ms
+elapsed=8.007526229s commits=314138 rolled_back=0 rejected=2698 retries=173 errors=0
+audit: ledger data consistent after 314138 commits
+innodb-repeatable-read ledger clients=32     48451 commits/s  50209 completed/s  retries/request 0.00  request p50 474.492µs  p99 2.326442ms
+elapsed=8.008396215s commits=388014 rolled_back=0 rejected=14083 retries=0 errors=0
+audit: ledger data consistent after 388014 commits
+innodb-repeatable-read ledger clients=32       336 commits/s  336 completed/s  retries/request 0.01  request p50 94.642629ms  p99 113.210134ms
+elapsed=8.094521238s commits=2719 rolled_back=0 rejected=0 retries=17 errors=0
+audit: ledger data consistent after 2719 commits
+round=3 clients=32 system=stack
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-stack tpcc   clients=32      3347 commits/s  3365 completed/s  retries/request 0.02  request p50 3.259861ms  p99 75.333985ms
+elapsed=8.037486845s commits=26899 rolled_back=144 rejected=0 retries=479 errors=0
+audit: tpcc data consistent after 26899 commits
+celltnx-cell+delta-stack tpcc   clients=32      4720 commits/s  4740 completed/s  retries/request 0.01  request p50 4.529164ms  p99 31.281438ms
+elapsed=8.017788582s commits=37842 rolled_back=164 rejected=0 retries=385 errors=0
+audit: tpcc data consistent after 37842 commits
+celltnx-cell+delta-stack tpcc   clients=32       255 commits/s  257 completed/s  retries/request 0.03  request p50 50.340481ms  p99 919.720109ms
+elapsed=8.334418131s commits=2127 rolled_back=12 rejected=0 retries=56 errors=0
+audit: tpcc data consistent after 2127 commits
+celltnx-cell+delta-stack users  clients=32    114110 commits/s  114110 completed/s  retries/request 0.00  request p50 202.842µs  p99 1.112382ms
+elapsed=8.016496502s commits=914764 rolled_back=0 rejected=0 retries=2369 errors=0
+celltnx-cell+delta-stack users  clients=32    107695 commits/s  107695 completed/s  retries/request 0.02  request p50 199.648µs  p99 1.39454ms
+elapsed=8.016149934s commits=863303 rolled_back=0 rejected=0 retries=17714 errors=0
+celltnx-cell+delta-stack users  clients=32    103707 commits/s  103707 completed/s  retries/request 0.03  request p50 200.964µs  p99 1.534196ms
+elapsed=8.015048568s commits=831220 rolled_back=0 rejected=0 retries=25791 errors=0
+celltnx-cell+delta-stack users  clients=32     70708 commits/s  70708 completed/s  retries/request 0.00  request p50 273.252µs  p99 3.603011ms
+elapsed=8.011326336s commits=566465 rolled_back=0 rejected=0 retries=1338 errors=0
+celltnx-cell+delta-stack users  clients=32     95450 commits/s  95450 completed/s  retries/request 0.09  request p50 176.32µs  p99 2.140214ms
+elapsed=8.01542454s commits=765069 rolled_back=0 rejected=0 retries=72652 errors=0
+celltnx-cell+delta-stack ledger clients=32     55116 commits/s  55660 completed/s  retries/request 0.00  request p50 519.339µs  p99 1.528369ms
+elapsed=8.008879296s commits=441416 rolled_back=0 rejected=4359 retries=0 errors=0
+audit: ledger data consistent after 441416 commits
+celltnx-cell+delta-stack ledger clients=32     54034 commits/s  54567 completed/s  retries/request 0.00  request p50 525.298µs  p99 1.585509ms
+elapsed=8.008061337s commits=432705 rolled_back=0 rejected=4269 retries=0 errors=0
+audit: ledger data consistent after 432705 commits
+celltnx-cell+delta-stack ledger clients=32     51313 commits/s  53182 completed/s  retries/request 0.00  request p50 525.586µs  p99 1.825037ms
+elapsed=8.007245806s commits=410872 rolled_back=0 rejected=14966 retries=0 errors=0
+audit: ledger data consistent after 410872 commits
+celltnx-cell+delta-stack ledger clients=32      7005 commits/s  7011 completed/s  retries/request 0.00  request p50 4.549332ms  p99 5.903328ms
+elapsed=8.005236611s commits=56077 rolled_back=0 rejected=50 retries=0 errors=0
+audit: ledger data consistent after 56077 commits
+round=3 clients=32 system=innodb
+8.4.13	1	1	1	cell+delta	0
+innodb-serializable tpcc   clients=32       561 commits/s  565 completed/s  retries/request 0.00  request p50 58.334753ms  p99 105.521449ms
+elapsed=8.044847522s commits=4516 rolled_back=26 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 4516 commits
+innodb-serializable tpcc   clients=32      2004 commits/s  2014 completed/s  retries/request 0.00  request p50 14.693867ms  p99 41.319007ms
+elapsed=8.021331663s commits=16074 rolled_back=79 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 16074 commits
+innodb-serializable tpcc   clients=32        77 commits/s  77 completed/s  retries/request 0.00  request p50 428.894345ms  p99 709.866189ms
+elapsed=8.380862635s commits=642 rolled_back=4 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 642 commits
+innodb-serializable users  clients=32     95657 commits/s  95657 completed/s  retries/request 0.00  request p50 193.421µs  p99 1.465354ms
+elapsed=8.017978158s commits=766976 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=32     98823 commits/s  98823 completed/s  retries/request 0.00  request p50 147.059µs  p99 1.986558ms
+elapsed=8.018166621s commits=792383 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=32     54795 commits/s  54795 completed/s  retries/request 0.00  request p50 143.053µs  p99 6.578505ms
+elapsed=8.009801073s commits=438899 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=32     31587 commits/s  31587 completed/s  retries/request 0.00  request p50 240.148µs  p99 11.003624ms
+elapsed=8.00774152s commits=252940 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable users  clients=32    101354 commits/s  101354 completed/s  retries/request 0.00  request p50 136.631µs  p99 2.017422ms
+elapsed=8.018226635s commits=812679 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-serializable ledger clients=32      1300 commits/s  1300 completed/s  retries/request 0.01  request p50 26.127164ms  p99 39.351845ms
+elapsed=8.034421287s commits=10442 rolled_back=0 rejected=0 retries=94 errors=0
+audit: ledger data consistent after 10442 commits
+innodb-serializable ledger clients=32     38747 commits/s  39081 completed/s  retries/request 0.00  request p50 500.008µs  p99 5.139084ms
+elapsed=8.006085207s commits=310209 rolled_back=0 rejected=2677 retries=197 errors=0
+audit: ledger data consistent after 310209 commits
+innodb-serializable ledger clients=32     48354 commits/s  50236 completed/s  retries/request 0.00  request p50 477.732µs  p99 2.294983ms
+elapsed=8.008063393s commits=387222 rolled_back=0 rejected=15069 retries=1 errors=0
+audit: ledger data consistent after 387222 commits
+innodb-serializable ledger clients=32       328 commits/s  328 completed/s  retries/request 0.01  request p50 97.377956ms  p99 113.213697ms
+elapsed=8.085222698s commits=2654 rolled_back=0 rejected=0 retries=20 errors=0
+audit: ledger data consistent after 2654 commits
+innodb-repeatable-read tpcc   clients=32       827 commits/s  832 completed/s  retries/request 0.00  request p50 20.793372ms  p99 106.003357ms
+elapsed=8.062947415s commits=6672 rolled_back=37 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 6672 commits
+innodb-repeatable-read tpcc   clients=32      3794 commits/s  3814 completed/s  retries/request 0.00  request p50 5.569751ms  p99 36.558926ms
+elapsed=8.017829173s commits=30420 rolled_back=157 rejected=0 retries=1 errors=0
+audit: tpcc data consistent after 30420 commits
+innodb-repeatable-read tpcc   clients=32       101 commits/s  102 completed/s  retries/request 0.00  request p50 226.197155ms  p99 725.74969ms
+elapsed=8.33905231s commits=844 rolled_back=7 rejected=0 retries=0 errors=0
+audit: tpcc data consistent after 844 commits
+innodb-repeatable-read users  clients=32    106885 commits/s  106885 completed/s  retries/request 0.00  request p50 174.573µs  p99 1.220834ms
+elapsed=8.017739871s commits=856978 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=32    102397 commits/s  102397 completed/s  retries/request 0.00  request p50 146.858µs  p99 1.85217ms
+elapsed=8.01789802s commits=821006 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=32     52440 commits/s  52440 completed/s  retries/request 0.00  request p50 145.341µs  p99 6.863263ms
+elapsed=8.008663159s commits=419975 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=32     30226 commits/s  30226 completed/s  retries/request 0.00  request p50 244.898µs  p99 11.261401ms
+elapsed=8.008222153s commits=242058 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read users  clients=32    101103 commits/s  101103 completed/s  retries/request 0.00  request p50 136.688µs  p99 1.938857ms
+elapsed=8.019260594s commits=810768 rolled_back=0 rejected=0 retries=0 errors=0
+innodb-repeatable-read ledger clients=32      1203 commits/s  1203 completed/s  retries/request 0.01  request p50 27.716334ms  p99 38.231613ms
+elapsed=8.03573603s commits=9669 rolled_back=0 rejected=0 retries=92 errors=0
+audit: ledger data consistent after 9669 commits
+innodb-repeatable-read ledger clients=32     40393 commits/s  40754 completed/s  retries/request 0.00  request p50 513.012µs  p99 4.151348ms
+elapsed=8.007198814s commits=323432 rolled_back=0 rejected=2897 retries=188 errors=0
+audit: ledger data consistent after 323432 commits
+innodb-repeatable-read ledger clients=32     48006 commits/s  49700 completed/s  retries/request 0.00  request p50 472.105µs  p99 2.487429ms
+elapsed=8.008040887s commits=384435 rolled_back=0 rejected=13563 retries=1 errors=0
+audit: ledger data consistent after 384435 commits
+innodb-repeatable-read ledger clients=32       323 commits/s  323 completed/s  retries/request 0.01  request p50 98.900884ms  p99 114.474416ms
+elapsed=8.087470631s commits=2613 rolled_back=0 rejected=0 retries=23 errors=0
+audit: ledger data consistent after 2613 commits
+round=3 clients=32 system=main
+8.4.13	1	1	1	cell+delta	0
+celltnx-cell+delta-main tpcc   clients=32      3256 commits/s  3274 completed/s  retries/request 0.02  request p50 3.296185ms  p99 77.182752ms
+elapsed=8.047855633s commits=26205 rolled_back=144 rejected=0 retries=502 errors=0
+audit: tpcc data consistent after 26205 commits
+celltnx-cell+delta-main tpcc   clients=32      4659 commits/s  4684 completed/s  retries/request 0.01  request p50 4.604553ms  p99 31.672033ms
+elapsed=8.021634787s commits=37370 rolled_back=205 rejected=0 retries=409 errors=0
+audit: tpcc data consistent after 37370 commits
+celltnx-cell+delta-main tpcc   clients=32       263 commits/s  264 completed/s  retries/request 0.02  request p50 17.698383ms  p99 894.562957ms
+elapsed=8.535202s commits=2249 rolled_back=8 rejected=0 retries=52 errors=0
+audit: tpcc data consistent after 2249 commits
+celltnx-cell+delta-main users  clients=32    111421 commits/s  111421 completed/s  retries/request 0.00  request p50 207.914µs  p99 1.160698ms
+elapsed=8.019028966s commits=893489 rolled_back=0 rejected=0 retries=2469 errors=0
+celltnx-cell+delta-main users  clients=32    106439 commits/s  106439 completed/s  retries/request 0.02  request p50 202.949µs  p99 1.413342ms
+elapsed=8.01648766s commits=853267 rolled_back=0 rejected=0 retries=17686 errors=0
+celltnx-cell+delta-main users  clients=32    102648 commits/s  102648 completed/s  retries/request 0.03  request p50 201.183µs  p99 1.589068ms
+elapsed=8.017066491s commits=822932 rolled_back=0 rejected=0 retries=25875 errors=0
+celltnx-cell+delta-main users  clients=32     68775 commits/s  68775 completed/s  retries/request 0.00  request p50 278.142µs  p99 3.733703ms
+elapsed=8.012950951s commits=551091 rolled_back=0 rejected=0 retries=1393 errors=0
+celltnx-cell+delta-main users  clients=32     93666 commits/s  93666 completed/s  retries/request 0.10  request p50 179.324µs  p99 2.188561ms
+elapsed=8.014549436s commits=750688 rolled_back=0 rejected=0 retries=71641 errors=0
+celltnx-cell+delta-main ledger clients=32     53589 commits/s  54073 completed/s  retries/request 0.00  request p50 517.72µs  p99 1.721518ms
+elapsed=8.008237175s commits=429154 rolled_back=0 rejected=3877 retries=0 errors=0
+audit: ledger data consistent after 429154 commits
+celltnx-cell+delta-main ledger clients=32     53222 commits/s  53749 completed/s  retries/request 0.00  request p50 520.793µs  p99 1.758622ms
+elapsed=8.008985047s commits=426256 rolled_back=0 rejected=4215 retries=0 errors=0
+audit: ledger data consistent after 426256 commits
+celltnx-cell+delta-main ledger clients=32     52371 commits/s  54325 completed/s  retries/request 0.00  request p50 526.596µs  p99 1.610916ms
+elapsed=8.00811188s commits=419389 rolled_back=0 rejected=15650 retries=0 errors=0
+audit: ledger data consistent after 419389 commits
+celltnx-cell+delta-main ledger clients=32      6982 commits/s  6987 completed/s  retries/request 0.00  request p50 4.557801ms  p99 5.992917ms
+elapsed=8.005645326s commits=55897 rolled_back=0 rejected=37 retries=0 errors=0
+audit: ledger data consistent after 55897 commits
+celltnx-cell+delta-main          ledger hot=0                      think=0.0 clients=128    71024 commits/s  retries/request 0.00  request p99   5.66 ms  spread 1%  (n=3)
+celltnx-cell+delta-main          ledger hot=1                      think=0.0 clients=128    72245 commits/s  retries/request 0.00  request p99   5.29 ms  spread 1%  (n=3)
+celltnx-cell+delta-main          ledger hot=10                     think=0.0 clients=128    71955 commits/s  retries/request 0.00  request p99   5.45 ms  spread 1%  (n=3)
+celltnx-cell+delta-main          ledger hot=1                      think=1.0 clients=128    31336 commits/s  retries/request 0.00  request p99   6.74 ms  spread 0%  (n=3)
+celltnx-cell+delta-main          ledger hot=0                      think=0.0 clients=256    73617 commits/s  retries/request 0.00  request p99  11.18 ms  spread 1%  (n=3)
+celltnx-cell+delta-main          ledger hot=1                      think=0.0 clients=256    76669 commits/s  retries/request 0.00  request p99  11.16 ms  spread 1%  (n=3)
+celltnx-cell+delta-main          ledger hot=0                      think=0.0 clients=32     52371 commits/s  retries/request 0.00  request p99   1.61 ms  spread 2%  (n=3)
+celltnx-cell+delta-main          ledger hot=1                      think=0.0 clients=32     54062 commits/s  retries/request 0.00  request p99   1.69 ms  spread 2%  (n=3)
+celltnx-cell+delta-main          ledger hot=10                     think=0.0 clients=32     53138 commits/s  retries/request 0.00  request p99   1.73 ms  spread 0%  (n=3)
+celltnx-cell+delta-main          ledger hot=1                      think=1.0 clients=32      6982 commits/s  retries/request 0.00  request p99   5.99 ms  spread 1%  (n=3)
+celltnx-cell+delta-main          ledger hot=0                      think=0.0 clients=8       8320 commits/s  retries/request 0.00  request p99   3.01 ms  spread 11%  (n=3)
+celltnx-cell+delta-main          ledger hot=1                      think=0.0 clients=8       9048 commits/s  retries/request 0.00  request p99   3.00 ms  spread 6%  (n=3)
+celltnx-cell+delta-main          tpcc   wh=1                       think=0.0 clients=128     5506 commits/s  retries/request 0.02  request p99 178.17 ms  spread 3%  (n=3)
+celltnx-cell+delta-main          tpcc   wh=1                       think=1.0 clients=128      282 commits/s  retries/request 0.14  request p99 2950.63 ms  spread 18%  (n=3)
+celltnx-cell+delta-main          tpcc   wh=1                       think=0.0 clients=32      3256 commits/s  retries/request 0.02  request p99  77.18 ms  spread 6%  (n=3)
+celltnx-cell+delta-main          tpcc   wh=1                       think=1.0 clients=32       253 commits/s  retries/request 0.02  request p99 907.59 ms  spread 6%  (n=3)
+celltnx-cell+delta-main          tpcc   wh=4                       think=0.0 clients=128     8466 commits/s  retries/request 0.02  request p99 130.56 ms  spread 2%  (n=3)
+celltnx-cell+delta-main          tpcc   wh=4                       think=0.0 clients=32      4592 commits/s  retries/request 0.01  request p99  32.65 ms  spread 3%  (n=3)
+celltnx-cell+delta-main          users  theta=0.50 disjoint=0.50   think=0.0 clients=128   127641 commits/s  retries/request 0.03  request p99   3.65 ms  spread 1%  (n=3)
+celltnx-cell+delta-main          users  theta=0.50 disjoint=0.50   think=0.0 clients=32    111421 commits/s  retries/request 0.00  request p99   1.16 ms  spread 0%  (n=3)
+celltnx-cell+delta-main          users  theta=0.90 disjoint=0.50   think=0.0 clients=128   116568 commits/s  retries/request 0.07  request p99  12.06 ms  spread 1%  (n=3)
+celltnx-cell+delta-main          users  theta=0.90 disjoint=0.50   think=0.0 clients=32    105984 commits/s  retries/request 0.02  request p99   1.43 ms  spread 1%  (n=3)
+celltnx-cell+delta-main          users  theta=0.99 disjoint=0.00   think=0.0 clients=128    70663 commits/s  retries/request 0.00  request p99  17.49 ms  spread 3%  (n=3)
+celltnx-cell+delta-main          users  theta=0.99 disjoint=0.00   think=0.0 clients=32     69329 commits/s  retries/request 0.00  request p99   3.80 ms  spread 4%  (n=3)
+celltnx-cell+delta-main          users  theta=0.99 disjoint=0.50   think=0.0 clients=128   110167 commits/s  retries/request 0.07  request p99  12.52 ms  spread 0%  (n=3)
+celltnx-cell+delta-main          users  theta=0.99 disjoint=0.50   think=0.0 clients=32    100507 commits/s  retries/request 0.03  request p99   1.62 ms  spread 2%  (n=3)
+celltnx-cell+delta-main          users  theta=0.99 disjoint=0.90   think=0.0 clients=128   121725 commits/s  retries/request 0.39  request p99   6.31 ms  spread 2%  (n=3)
+celltnx-cell+delta-main          users  theta=0.99 disjoint=0.90   think=0.0 clients=32     93666 commits/s  retries/request 0.10  request p99   2.19 ms  spread 2%  (n=3)
+celltnx-cell+delta-stack         ledger hot=0                      think=0.0 clients=128    71004 commits/s  retries/request 0.00  request p99   5.58 ms  spread 2%  (n=3)
+celltnx-cell+delta-stack         ledger hot=1                      think=0.0 clients=128    72103 commits/s  retries/request 0.00  request p99   5.24 ms  spread 2%  (n=3)
+celltnx-cell+delta-stack         ledger hot=10                     think=0.0 clients=128    72628 commits/s  retries/request 0.00  request p99   5.61 ms  spread 2%  (n=3)
+celltnx-cell+delta-stack         ledger hot=1                      think=1.0 clients=128    31268 commits/s  retries/request 0.00  request p99   6.80 ms  spread 1%  (n=3)
+celltnx-cell+delta-stack         ledger hot=0                      think=0.0 clients=256    73841 commits/s  retries/request 0.00  request p99  11.23 ms  spread 2%  (n=3)
+celltnx-cell+delta-stack         ledger hot=1                      think=0.0 clients=256    76100 commits/s  retries/request 0.00  request p99  11.06 ms  spread 0%  (n=3)
+celltnx-cell+delta-stack         ledger hot=0                      think=0.0 clients=32     51313 commits/s  retries/request 0.00  request p99   1.83 ms  spread 2%  (n=3)
+celltnx-cell+delta-stack         ledger hot=1                      think=0.0 clients=32     53623 commits/s  retries/request 0.00  request p99   1.76 ms  spread 4%  (n=3)
+celltnx-cell+delta-stack         ledger hot=10                     think=0.0 clients=32     54034 commits/s  retries/request 0.00  request p99   1.59 ms  spread 2%  (n=3)
+celltnx-cell+delta-stack         ledger hot=1                      think=1.0 clients=32      6969 commits/s  retries/request 0.00  request p99   5.93 ms  spread 1%  (n=3)
+celltnx-cell+delta-stack         ledger hot=0                      think=0.0 clients=8       9357 commits/s  retries/request 0.00  request p99   2.95 ms  spread 16%  (n=3)
+celltnx-cell+delta-stack         ledger hot=1                      think=0.0 clients=8       9202 commits/s  retries/request 0.00  request p99   3.01 ms  spread 7%  (n=3)
+celltnx-cell+delta-stack         tpcc   wh=1                       think=0.0 clients=128     5353 commits/s  retries/request 0.02  request p99 163.07 ms  spread 5%  (n=3)
+celltnx-cell+delta-stack         tpcc   wh=1                       think=1.0 clients=128      273 commits/s  retries/request 0.14  request p99 3043.34 ms  spread 3%  (n=3)
+celltnx-cell+delta-stack         tpcc   wh=1                       think=0.0 clients=32      3282 commits/s  retries/request 0.02  request p99  74.06 ms  spread 4%  (n=3)
+celltnx-cell+delta-stack         tpcc   wh=1                       think=1.0 clients=32       265 commits/s  retries/request 0.02  request p99 914.07 ms  spread 4%  (n=3)
+celltnx-cell+delta-stack         tpcc   wh=4                       think=0.0 clients=128     8380 commits/s  retries/request 0.02  request p99 128.43 ms  spread 3%  (n=3)
+celltnx-cell+delta-stack         tpcc   wh=4                       think=0.0 clients=32      4604 commits/s  retries/request 0.01  request p99  31.64 ms  spread 5%  (n=3)
+celltnx-cell+delta-stack         users  theta=0.50 disjoint=0.50   think=0.0 clients=128   130630 commits/s  retries/request 0.03  request p99   3.56 ms  spread 2%  (n=3)
+celltnx-cell+delta-stack         users  theta=0.50 disjoint=0.50   think=0.0 clients=32    113318 commits/s  retries/request 0.00  request p99   1.12 ms  spread 3%  (n=3)
+celltnx-cell+delta-stack         users  theta=0.90 disjoint=0.50   think=0.0 clients=128   117821 commits/s  retries/request 0.07  request p99  12.19 ms  spread 1%  (n=3)
+celltnx-cell+delta-stack         users  theta=0.90 disjoint=0.50   think=0.0 clients=32    107301 commits/s  retries/request 0.02  request p99   1.40 ms  spread 2%  (n=3)
+celltnx-cell+delta-stack         users  theta=0.99 disjoint=0.00   think=0.0 clients=128    71406 commits/s  retries/request 0.00  request p99  17.33 ms  spread 4%  (n=3)
+celltnx-cell+delta-stack         users  theta=0.99 disjoint=0.00   think=0.0 clients=32     71461 commits/s  retries/request 0.00  request p99   3.48 ms  spread 2%  (n=3)
+celltnx-cell+delta-stack         users  theta=0.99 disjoint=0.50   think=0.0 clients=128   110749 commits/s  retries/request 0.07  request p99  12.73 ms  spread 1%  (n=3)
+celltnx-cell+delta-stack         users  theta=0.99 disjoint=0.50   think=0.0 clients=32    103269 commits/s  retries/request 0.03  request p99   1.57 ms  spread 2%  (n=3)
+celltnx-cell+delta-stack         users  theta=0.99 disjoint=0.90   think=0.0 clients=128   126513 commits/s  retries/request 0.37  request p99   5.92 ms  spread 2%  (n=3)
+celltnx-cell+delta-stack         users  theta=0.99 disjoint=0.90   think=0.0 clients=32     94446 commits/s  retries/request 0.10  request p99   2.21 ms  spread 1%  (n=3)
+innodb-repeatable-read           ledger hot=0                      think=0.0 clients=128    63262 commits/s  retries/request 0.00  request p99   7.00 ms  spread 1%  (n=3)
+innodb-repeatable-read           ledger hot=1                      think=0.0 clients=128     1731 commits/s  retries/request 0.03  request p99 156.00 ms  spread 10%  (n=3)
+innodb-repeatable-read           ledger hot=10                     think=0.0 clients=128    36865 commits/s  retries/request 0.00  request p99  12.02 ms  spread 2%  (n=3)
+innodb-repeatable-read           ledger hot=1                      think=1.0 clients=128      320 commits/s  retries/request 0.04  request p99 792.08 ms  spread 3%  (n=3)
+innodb-repeatable-read           ledger hot=0                      think=0.0 clients=256    45883 commits/s  retries/request 0.00  request p99  25.58 ms  spread 1%  (n=3)
+innodb-repeatable-read           ledger hot=1                      think=0.0 clients=256     1517 commits/s  retries/request 0.07  request p99 390.69 ms  spread 7%  (n=3)
+innodb-repeatable-read           ledger hot=0                      think=0.0 clients=32     48451 commits/s  retries/request 0.00  request p99   2.33 ms  spread 2%  (n=3)
+innodb-repeatable-read           ledger hot=1                      think=0.0 clients=32      1203 commits/s  retries/request 0.01  request p99  38.23 ms  spread 21%  (n=3)
+innodb-repeatable-read           ledger hot=10                     think=0.0 clients=32     39954 commits/s  retries/request 0.00  request p99   4.20 ms  spread 3%  (n=3)
+innodb-repeatable-read           ledger hot=1                      think=1.0 clients=32       323 commits/s  retries/request 0.01  request p99 114.47 ms  spread 4%  (n=3)
+innodb-repeatable-read           ledger hot=0                      think=0.0 clients=8      11283 commits/s  retries/request 0.00  request p99   2.69 ms  spread 11%  (n=3)
+innodb-repeatable-read           ledger hot=1                      think=0.0 clients=8       1225 commits/s  retries/request 0.00  request p99  11.20 ms  spread 17%  (n=3)
+innodb-repeatable-read           tpcc   wh=1                       think=0.0 clients=128      907 commits/s  retries/request 0.00  request p99 353.41 ms  spread 3%  (n=3)
+innodb-repeatable-read           tpcc   wh=1                       think=1.0 clients=128      107 commits/s  retries/request 0.00  request p99 2647.73 ms  spread 9%  (n=3)
+innodb-repeatable-read           tpcc   wh=1                       think=0.0 clients=32       890 commits/s  retries/request 0.00  request p99 101.04 ms  spread 7%  (n=3)
+innodb-repeatable-read           tpcc   wh=1                       think=1.0 clients=32        97 commits/s  retries/request 0.00  request p99 810.52 ms  spread 7%  (n=3)
+innodb-repeatable-read           tpcc   wh=4                       think=0.0 clients=128     5619 commits/s  retries/request 0.00  request p99 125.11 ms  spread 4%  (n=3)
+innodb-repeatable-read           tpcc   wh=4                       think=0.0 clients=32      3705 commits/s  retries/request 0.00  request p99  41.73 ms  spread 3%  (n=3)
+innodb-repeatable-read           users  theta=0.50 disjoint=0.50   think=0.0 clients=128   129074 commits/s  retries/request 0.00  request p99   7.26 ms  spread 10%  (n=3)
+innodb-repeatable-read           users  theta=0.50 disjoint=0.50   think=0.0 clients=32    106885 commits/s  retries/request 0.00  request p99   1.22 ms  spread 2%  (n=3)
+innodb-repeatable-read           users  theta=0.90 disjoint=0.50   think=0.0 clients=128    73180 commits/s  retries/request 0.00  request p99  19.47 ms  spread 4%  (n=3)
+innodb-repeatable-read           users  theta=0.90 disjoint=0.50   think=0.0 clients=32    102397 commits/s  retries/request 0.00  request p99   1.85 ms  spread 4%  (n=3)
+innodb-repeatable-read           users  theta=0.99 disjoint=0.00   think=0.0 clients=128    28972 commits/s  retries/request 0.00  request p99  41.32 ms  spread 2%  (n=3)
+innodb-repeatable-read           users  theta=0.99 disjoint=0.00   think=0.0 clients=32     30188 commits/s  retries/request 0.00  request p99  11.54 ms  spread 3%  (n=3)
+innodb-repeatable-read           users  theta=0.99 disjoint=0.50   think=0.0 clients=128    41001 commits/s  retries/request 0.00  request p99  32.76 ms  spread 5%  (n=3)
+innodb-repeatable-read           users  theta=0.99 disjoint=0.50   think=0.0 clients=32     53885 commits/s  retries/request 0.00  request p99   6.92 ms  spread 6%  (n=3)
+innodb-repeatable-read           users  theta=0.99 disjoint=0.90   think=0.0 clients=128    60230 commits/s  retries/request 0.00  request p99  19.34 ms  spread 2%  (n=3)
+innodb-repeatable-read           users  theta=0.99 disjoint=0.90   think=0.0 clients=32    100038 commits/s  retries/request 0.00  request p99   2.44 ms  spread 3%  (n=3)
+innodb-serializable              ledger hot=0                      think=0.0 clients=128    63592 commits/s  retries/request 0.00  request p99   6.96 ms  spread 2%  (n=3)
+innodb-serializable              ledger hot=1                      think=0.0 clients=128     1660 commits/s  retries/request 0.03  request p99 165.82 ms  spread 7%  (n=3)
+innodb-serializable              ledger hot=10                     think=0.0 clients=128    36518 commits/s  retries/request 0.00  request p99  12.50 ms  spread 3%  (n=3)
+innodb-serializable              ledger hot=1                      think=1.0 clients=128      325 commits/s  retries/request 0.03  request p99 797.18 ms  spread 3%  (n=3)
+innodb-serializable              ledger hot=0                      think=0.0 clients=256    47524 commits/s  retries/request 0.00  request p99  23.50 ms  spread 3%  (n=3)
+innodb-serializable              ledger hot=1                      think=0.0 clients=256     1476 commits/s  retries/request 0.06  request p99 382.86 ms  spread 6%  (n=3)
+innodb-serializable              ledger hot=0                      think=0.0 clients=32     48120 commits/s  retries/request 0.00  request p99   2.34 ms  spread 2%  (n=3)
+innodb-serializable              ledger hot=1                      think=0.0 clients=32      1300 commits/s  retries/request 0.01  request p99  39.35 ms  spread 13%  (n=3)
+innodb-serializable              ledger hot=10                     think=0.0 clients=32     38757 commits/s  retries/request 0.00  request p99   5.04 ms  spread 1%  (n=3)
+innodb-serializable              ledger hot=1                      think=1.0 clients=32       323 commits/s  retries/request 0.01  request p99 113.79 ms  spread 3%  (n=3)
+innodb-serializable              ledger hot=0                      think=0.0 clients=8      11296 commits/s  retries/request 0.00  request p99   2.64 ms  spread 14%  (n=3)
+innodb-serializable              ledger hot=1                      think=0.0 clients=8       1056 commits/s  retries/request 0.00  request p99  11.98 ms  spread 17%  (n=3)
+innodb-serializable              tpcc   wh=1                       think=0.0 clients=128      741 commits/s  retries/request 0.00  request p99 280.19 ms  spread 4%  (n=3)
+innodb-serializable              tpcc   wh=1                       think=1.0 clients=128       99 commits/s  retries/request 0.00  request p99 1919.45 ms  spread 2%  (n=3)
+innodb-serializable              tpcc   wh=1                       think=0.0 clients=32       561 commits/s  retries/request 0.00  request p99 105.52 ms  spread 7%  (n=3)
+innodb-serializable              tpcc   wh=1                       think=1.0 clients=32        79 commits/s  retries/request 0.00  request p99 736.01 ms  spread 6%  (n=3)
+innodb-serializable              tpcc   wh=4                       think=0.0 clients=128     3498 commits/s  retries/request 0.00  request p99  87.92 ms  spread 5%  (n=3)
+innodb-serializable              tpcc   wh=4                       think=0.0 clients=32      1949 commits/s  retries/request 0.00  request p99  43.86 ms  spread 6%  (n=3)
+innodb-serializable              users  theta=0.50 disjoint=0.50   think=0.0 clients=128   115416 commits/s  retries/request 0.00  request p99   8.97 ms  spread 1%  (n=3)
+innodb-serializable              users  theta=0.50 disjoint=0.50   think=0.0 clients=32     96423 commits/s  retries/request 0.00  request p99   1.52 ms  spread 2%  (n=3)
+innodb-serializable              users  theta=0.90 disjoint=0.50   think=0.0 clients=128    71404 commits/s  retries/request 0.00  request p99  20.36 ms  spread 1%  (n=3)
+innodb-serializable              users  theta=0.90 disjoint=0.50   think=0.0 clients=32    100900 commits/s  retries/request 0.00  request p99   1.86 ms  spread 3%  (n=3)
+innodb-serializable              users  theta=0.99 disjoint=0.00   think=0.0 clients=128    29284 commits/s  retries/request 0.00  request p99  41.72 ms  spread 7%  (n=3)
+innodb-serializable              users  theta=0.99 disjoint=0.00   think=0.0 clients=32     29198 commits/s  retries/request 0.00  request p99  11.31 ms  spread 13%  (n=3)
+innodb-serializable              users  theta=0.99 disjoint=0.50   think=0.0 clients=128    41535 commits/s  retries/request 0.00  request p99  30.72 ms  spread 6%  (n=3)
+innodb-serializable              users  theta=0.99 disjoint=0.50   think=0.0 clients=32     54795 commits/s  retries/request 0.00  request p99   6.58 ms  spread 5%  (n=3)
+innodb-serializable              users  theta=0.99 disjoint=0.90   think=0.0 clients=128    61289 commits/s  retries/request 0.00  request p99  18.90 ms  spread 5%  (n=3)
+innodb-serializable              users  theta=0.99 disjoint=0.90   think=0.0 clients=32    101354 commits/s  retries/request 0.00  request p99   2.02 ms  spread 3%  (n=3)
+Sat Dec 12 16:41:47 UTC 2026

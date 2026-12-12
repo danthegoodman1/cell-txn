@@ -1,0 +1,17 @@
+Temporary EC2 i7i.12xlarge
+PRETTY_NAME="Ubuntu 26.04.1 LTS"
+Linux 7.0.0-1021-aws x86_64
+CPU(s):                                  48
+Model name:                              Intel(R) Xeon(R) Platinum 8559C
+Thread(s) per core:                      2
+Core(s) per socket:                      24
+Socket(s):                               1
+NUMA node(s):                            1
+loop0                                    28.4M loop
+loop1                                      74M loop
+loop2                                    32.5M loop
+nvme0n1 Amazon Elastic Block Store         12G disk
+nvme1n1 Amazon EC2 NVMe Instance Storage  3.4T disk
+nvme3n1 Amazon EC2 NVMe Instance Storage  3.4T disk
+nvme2n1 Amazon EC2 NVMe Instance Storage  3.4T disk
+/dev/nvme1n1 ext4 /mnt/nvme

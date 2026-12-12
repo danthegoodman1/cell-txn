@@ -33,3 +33,9 @@ jobs:
           cache-dependency-path: bench/sqlbench/go.sum
       - run: go test ./...
         working-directory: bench/sqlbench
+      - name: Check published commit rates and README charts
+        run: |
+          python3 bench/plot.py bench/results/i7i-2026-12-12/durable.csv "$RUNNER_TEMP/charts"
+          for chart in "$RUNNER_TEMP"/charts/*.svg; do
+            diff -u "docs/images/${chart##*/}" "$chart"
+          done

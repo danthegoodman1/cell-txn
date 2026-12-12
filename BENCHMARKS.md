@@ -1,10 +1,107 @@
 # Benchmarks
 
+## AWS comparison
+
+On December 12, 2026, we ran the [README](README.md#performance) workloads on one EC2 i7i.12xlarge. The server and client shared a Xeon Platinum 8559C with 24 cores and 48 threads. Data lived on one 3.75 TB instance-store NVMe drive formatted with ext4. The [host details](bench/results/i7i-2026-12-12/host.txt) include the OS, kernel and mount.
+
+The **baseline** is main at [`398b333`](https://github.com/danthegoodman1/cell-txn/commit/398b3330b4d3726e9bf234397c081487c847d8ad). The **updated** engine is [`0df4dd7`](https://github.com/danthegoodman1/cell-txn/commit/0df4dd716e965573a26ba2d2477219f607e48b39). Both plugins use `cell+delta`, SERIALIZABLE and lionturtle v0.5.3. All four configurations used the same MySQL 8.4.13 executable (RelWithDebInfo, GCC 15.2) and the same [SQL driver](bench/sqlbench/main.go) from the updated revision, built with Go 1.26.5. **S** and **RR** denote InnoDB at SERIALIZABLE and REPEATABLE READ. The README compares both engines at SERIALIZABLE.
+
+Each rate is the median **successful commits per second** over three runs. The driver admits requests for eight seconds, then waits for all clients to finish. Rates include this extra time. Ratios and percentage changes use the unrounded medians. The [raw CSV](bench/results/i7i-2026-12-12/durable.csv) records every run. The [log](bench/results/i7i-2026-12-12/durable.log) includes binary hashes, server settings, audits and the spread of each group, calculated as (maximum − minimum) ÷ median. Small differences can fall within run-to-run variation.
+
+Across 336 samples, the driver recorded 125,747,710 commits, 871,001 rejected transfers and 7,861 intentional NewOrder rollbacks. There were no unexpected errors. All 144 ledger audits and all 72 TPC-C audits passed.
+
+At 128 clients, the updated engine sustained 43.4× InnoDB SERIALIZABLE's commit rate for one hot account and 1.12× for uniform transfers. Both ledger medians were within 0.2% of the baseline. One-warehouse TPC-C fell 2.8% against the baseline, with overlapping ranges of 5,421–5,569 commits/s for the baseline and 5,257–5,517 for the updated engine.
+
+### 128 clients
+
+| Workload | InnoDB S | InnoDB RR | Baseline | Updated | Change vs baseline | Updated ÷ S |
+|---|---:|---:|---:|---:|---:|---:|
+| One hot account | 1,660 | 1,731 | 72,245 | 72,103 | -0.2% | 43.4× |
+| One hot account, 1 ms pauses | 325 | 320 | 31,336 | 31,268 | -0.2% | 96.1× |
+| Ten hot accounts | 36,518 | 36,865 | 71,955 | 72,628 | +0.9% | 1.99× |
+| Uniform transfers | 63,592 | 63,262 | 71,024 | 71,004 | 0.0% | 1.12× |
+| TPC-C, 1 warehouse | 741 | 907 | 5,506 | 5,353 | -2.8% | 7.2× |
+| TPC-C, 4 warehouses | 3,498 | 5,619 | 8,466 | 8,380 | -1.0% | 2.4× |
+| TPC-C, 1 warehouse, 1 ms pauses | 99 | 107 | 282 | 273 | -3.4% | 2.8× |
+| Users, θ=0.50, 50% email | 115,416 | 129,074 | 127,641 | 130,630 | +2.3% | 1.13× |
+| Users, θ=0.90, 50% email | 71,404 | 73,180 | 116,568 | 117,821 | +1.1% | 1.65× |
+| Users, θ=0.99, 0% email | 29,284 | 28,972 | 70,663 | 71,406 | +1.1% | 2.4× |
+| Users, θ=0.99, 50% email | 41,535 | 41,001 | 110,167 | 110,749 | +0.5% | 2.7× |
+| Users, θ=0.99, 90% email | 61,289 | 60,230 | 121,725 | 126,513 | +3.9% | 2.1× |
+
+Throughput and latency sometimes moved in different directions. At four warehouses, the updated engine committed 8,380 transactions/s and InnoDB S committed 3,498. Request p99 was 128.43 ms and 87.92 ms, respectively, in the median-throughput runs.
+
+### 32 clients
+
+| Workload | InnoDB S | InnoDB RR | Baseline | Updated | Change vs baseline | Updated ÷ S |
+|---|---:|---:|---:|---:|---:|---:|
+| One hot account | 1,300 | 1,203 | 54,062 | 53,623 | -0.8% | 41.3× |
+| One hot account, 1 ms pauses | 323 | 323 | 6,982 | 6,969 | -0.2% | 21.6× |
+| Ten hot accounts | 38,757 | 39,954 | 53,138 | 54,034 | +1.7% | 1.39× |
+| Uniform transfers | 48,120 | 48,451 | 52,371 | 51,313 | -2.0% | 1.07× |
+| TPC-C, 1 warehouse | 561 | 890 | 3,256 | 3,282 | +0.8% | 5.8× |
+| TPC-C, 4 warehouses | 1,949 | 3,705 | 4,592 | 4,604 | +0.3% | 2.4× |
+| TPC-C, 1 warehouse, 1 ms pauses | 79 | 97 | 253 | 265 | +4.7% | 3.4× |
+| Users, θ=0.50, 50% email | 96,423 | 106,885 | 111,421 | 113,318 | +1.7% | 1.18× |
+| Users, θ=0.90, 50% email | 100,900 | 102,397 | 105,984 | 107,301 | +1.2% | 1.06× |
+| Users, θ=0.99, 0% email | 29,198 | 30,188 | 69,329 | 71,461 | +3.1% | 2.4× |
+| Users, θ=0.99, 50% email | 54,795 | 53,885 | 100,507 | 103,269 | +2.7% | 1.88× |
+| Users, θ=0.99, 90% email | 101,354 | 100,038 | 93,666 | 94,446 | +0.8% | 0.93× |
+
+InnoDB S led on the most skewed users workload with 90% email updates at 32 clients. At 128 clients, the updated engine led on the same mix.
+
+### Ledger scaling
+
+| Clients | Workload | InnoDB S | InnoDB RR | Baseline | Updated | Change vs baseline | Updated ÷ S |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 8 | One hot account | 1,056 | 1,225 | 9,048 | 9,202 | +1.7% | 8.7× |
+| 32 | One hot account | 1,300 | 1,203 | 54,062 | 53,623 | -0.8% | 41.3× |
+| 128 | One hot account | 1,660 | 1,731 | 72,245 | 72,103 | -0.2% | 43.4× |
+| 256 | One hot account | 1,476 | 1,517 | 76,669 | 76,100 | -0.7% | 51.6× |
+| 8 | Uniform transfers | 11,296 | 11,283 | 8,320 | 9,357 | +12.5% | 0.83× |
+| 32 | Uniform transfers | 48,120 | 48,451 | 52,371 | 51,313 | -2.0% | 1.07× |
+| 128 | Uniform transfers | 63,592 | 63,262 | 71,024 | 71,004 | 0.0% | 1.12× |
+| 256 | Uniform transfers | 47,524 | 45,883 | 73,617 | 73,841 | +0.3% | 1.55× |
+
+At 8 clients, InnoDB S led on uniform transfers. This was also the most variable uniform case. The 12.5% difference between celltnx revisions there came with a 10.8% spread for the baseline and 16.0% for the updated engine.
+
+### Workloads and server settings
+
+- **Ledger** transfers 1–100 units between two of 1,000 accounts and records the transfer in the same transaction. A hot transfer picks one hot and one cold account. Uniform transfers pick any two distinct accounts. The audit checks each final balance and compares the number of ledger entries with the number of commits.
+- **TPC-C** uses the NewOrder and Payment subset in a 45 to 43 ratio, with ten districts per warehouse, 100 customers per district and 5,000 items. The audit checks consistency conditions 1–4. These are application-level commits across both transaction types. This subset does not produce a certified tpmC score.
+- **Users** picks one of 1,000 rows using a Zipf distribution with skew θ. The email percentage is the chance of changing that column. Other requests change the wallet balance.
+
+With 1 ms pauses, the driver sleeps before each query and write inside the transaction. Each sample starts with a newly loaded database. Each round rotates the order of three fresh servers, one for InnoDB (S followed by RR), one for the baseline and one for the updated plugin. They run sequentially over loopback TCP with binary logging off, a 4 GiB InnoDB buffer pool, `innodb_flush_log_at_trx_commit=1`, `celltnx_durable=ON` and `celltnx_sync=ON`.
+
+### Reproduce the comparison
+
+Start with a dedicated Ubuntu host with instance storage mounted at `/mnt/nvme`, GCC, CMake, Ninja, Bison, the OpenSSL, libaio and libtirpc development packages, Rust, Go 1.26 and Python 3. Run these commands from this checkout with both revisions available locally. The two builds share the MySQL source and build directories. Each revision keeps a separate copy of its plugins.
+
+```bash
+set -eo pipefail
+MYSQL_ROOT=$(mktemp -d /mnt/nvme/celltnx.XXXXXX)
+export MYSQL_ROOT
+for rev in 398b333 0df4dd7; do
+  dir="$MYSQL_ROOT/$rev"
+  mkdir "$dir"
+  git archive "$rev" | tar -x -C "$dir"
+  "$dir/bench/build-mysql.sh" release
+  cp -a "$MYSQL_ROOT/build-release/plugin_output_directory" "$dir/plugins"
+done
+export MAIN_PLUGIN_DIR="$MYSQL_ROOT/398b333/plugins"
+export STACK_PLUGIN_DIR="$MYSQL_ROOT/0df4dd7/plugins"
+bench/compare-revisions.sh durable.csv 8s 2>&1 | tee durable.log
+bench/median.sh durable.csv
+python3 bench/plot.py durable.csv docs/images
+```
+
+For this run we built the binaries ahead of time and copied them to the instance. Set `SQLBENCH` to the absolute path of an existing driver to reuse it. Otherwise the script builds the driver once. The benchmark removes each temporary data directory on exit. The build tree remains under `MYSQL_ROOT`.
+
 ## Interpreting the rates
 
-The historical i7i tables, charts and CSVs report completed requests divided by the requested duration. The legacy `commits_per_s` field included ledger overdrafts and intentional NewOrder rollbacks. It also counted requests that finished after the deadline. Those files lack the counts and elapsed time needed to recover exact commit rates.
-
 The current `sqlbench` reports successful commits and completed requests separately. Both rates use elapsed time through the last worker finishing, including retries. A completed request is a commit, an intentional rollback or a CHECK rejection. Retry counts per request and p50/p99 cover this whole population, including backoff. The ledger audit checks the number of persisted entries against the commit counter. Unexpected errors and failed audits stop the run before CSV output.
+
+The [older i7i CSVs](bench/results/i7i/) report completed requests divided by the requested duration. The legacy `commits_per_s` field included ledger overdrafts and intentional NewOrder rollbacks. It also counted requests that finished after the deadline. Those files lack the counts and elapsed time needed to recover exact commit rates.
 
 Use a fresh CSV for current runs. The driver records each outcome count and elapsed seconds. `bench/median.sh` labels historical rates as `completed/s` and current rates as `commits/s`, and rejects mixed schemas, runs with errors and rates inconsistent with the raw counts.
 
@@ -50,6 +147,8 @@ All twelve ledger audits reconciled each balance. A separate count of persisted 
 
 ## Historical summary
 
+The rest of this document describes the [original runs](bench/results/i7i/), including the profiles and tests without per-commit sync. Throughput here counts **completed requests**. Use the [AWS comparison](#aws-comparison) above for successful commits.
+
 Every commit syncs to disk before it is acknowledged. InnoDB runs at SERIALIZABLE, and `celltnx` in its cell+delta mode, storing to lionturtle. EC2 i7i.12xlarge with instance-store NVMe, 128 clients, completed requests per second.
 
 | Workload | InnoDB SERIALIZABLE | celltnx cell+delta | Speedup |
@@ -68,7 +167,7 @@ Every commit syncs to disk before it is acknowledged. InnoDB runs at SERIALIZABL
 - **At low concurrency, InnoDB commits sooner.** At 8 clients, uniform transfers run 14,827 a second on InnoDB SERIALIZABLE, 21,487 on REPEATABLE READ and 9,799 on `celltnx`: InnoDB's log threads spin through each sync, while each `celltnx` commit sleeps about 170 µs while the store's writer wakes, syncs and wakes it.
 - **The commit lock caps the ledger.** From 128 clients, ledger commits queue on `celltnx`'s global commit lock: without fsync, transfers top out near 85,000 a second, hot account or not.
 
-## Setup
+### Setup
 
 An EC2 i7i.12xlarge: an Intel Xeon Platinum 8559C (24 cores, 48 threads, one NUMA node), 384 GiB of RAM, and one 3.75 TB instance-store NVMe drive formatted ext4, on Ubuntu 26.04 with Linux 7.0. A 4 KiB `fdatasync` there takes 18 µs at the median and 20 µs on average (`bench/results/i7i/fsync-latency.txt`).
 
@@ -76,7 +175,7 @@ MySQL 8.4.13 is built from source (RelWithDebInfo, GCC 15.2) by `bench/build-mys
 
 InnoDB runs at SERIALIZABLE and REPEATABLE READ. `celltnx` runs in its three modes: `row` tracks whole rows, `cell` tracks (row, column) cells, and `cell+delta` also lets increments commute. Every mode queues `SELECT … FOR UPDATE` behind advisory row locks ([DESIGN.md](DESIGN.md#select--for-update)); the `-nowait` column turns that off. Retries per transaction appear in parentheses where they are nonzero; InnoDB retries fewer than 0.1 per transaction everywhere. `sqlbench` retries a deadlock after a random 0–1 ms backoff.
 
-## Correctness
+### Correctness
 
 | Check | Scope | Result |
 |---|---|---|
@@ -90,7 +189,7 @@ InnoDB runs at SERIALIZABLE and REPEATABLE READ. `celltnx` runs in its three mod
 
 TSan runs suppress reports inside lionturtle's Rust code, which TSan does not instrument. Built with TSan instrumentation, lionturtle's own concurrency tests report only the deliberate optimistic reads in its memtable's B-tree, which validate after reading. [PLAN.md](PLAN.md) tracks three checks still to build: a wire-protocol oracle, a `mysqld`-level kill test, and MySQL's own suites run against `celltnx`.
 
-## Hot accounts
+### Hot accounts
 
 The ledger workload moves money between 1,000 accounts. `accounts` holds `(id, balance, opening)` with `CHECK (balance >= 0)`; each transfer moves 1–100 between a hot account and a cold one, in either direction, in one transaction:
 
@@ -102,7 +201,7 @@ INSERT INTO entries VALUES (?, ?, ?, ?);
 
 `hot=1` routes every transfer through one account, `hot=10` through one of ten, and `uniform` picks both accounts at random. Hot accounts open with 10⁹ and cold ones with 1,000, so a cold account occasionally runs dry: that transfer fails the CHECK and rolls back, as on InnoDB. In `cell+delta`, both UPDATEs are deltas, and the engine rechecks the CHECK on each merged balance at commit.
 
-### fsync per commit
+#### fsync per commit
 
 Completed requests/s.
 
@@ -119,7 +218,7 @@ Completed requests/s.
 
 At 128 clients and 1 hot, p99 is 147 ms for InnoDB and 5.2 ms for `cell+delta`; with pauses, 766 ms against 6.6 ms. REPEATABLE READ is within 3% of SERIALIZABLE on every ledger row.
 
-### Clients
+#### Clients
 
 1 hot account against uniform transfers; completed requests/s. InnoDB is SERIALIZABLE.
 
@@ -136,7 +235,7 @@ At 128 clients and 1 hot, p99 is 147 ms for InnoDB and 5.2 ms for `cell+delta`; 
 
 InnoDB's three 8-client uniform runs with fsync spread from 10,601 to 22,506; REPEATABLE READ gives 21,487 there.
 
-### No per-commit fsync, 32 clients
+#### No per-commit fsync, 32 clients
 
 Completed requests/s.
 
@@ -152,11 +251,11 @@ A hot account costs `cell+delta` nothing: at every client count and both fsync s
 
 Without deltas, every concurrent transfer conflicts on the balance: where InnoDB makes a transfer wait its turn, `celltnx` in `row` or `cell` mode aborts it at commit, and the transfer sleeps up to 1 ms and reruns all three statements, about six times per transfer at 32 clients. That still beats InnoDB's hot row here, 3.8× at 32 clients without fsync, but trails `cell+delta` by 15×.
 
-## TPC-C and users
+### TPC-C and users
 
 TPC-C runs NewOrder and Payment in TPC-C's 45:43 ratio, with 10 districts per warehouse, 100 customers per district and 5,000 items; the 1 ms think time pauses between statements. Users draws 1,000 rows by a Zipf distribution with skew θ: a share `disjoint` of transactions updates `email`, and the rest change `wallet` by a delta or read it `FOR UPDATE` and write it back.
 
-### fsync per commit
+#### fsync per commit
 
 Completed requests/s.
 
@@ -181,7 +280,7 @@ Completed requests/s.
 
 InnoDB leads by more than 1% on one row, users at θ=0.99 with 90% disjoint at 32 clients, by 14%; without fsync, `cell+delta` runs that row at 3.1× InnoDB.
 
-### No per-commit fsync, 32 clients
+#### No per-commit fsync, 32 clients
 
 Completed requests/s.
 
@@ -198,7 +297,7 @@ Completed requests/s.
 
 On TPC-C at 1 warehouse, `cell+delta` completed requests at 7.1× the rate of InnoDB SERIALIZABLE and 4.5× REPEATABLE READ without fsync, and 6.4× and 3.9× with it. Cell tracking alone gains 49% over row tracking. Deltas give the rest: Payment's `W_YTD` and `D_YTD` increments commute, and the only hot read-modify-write left, NewOrder's `D_NEXT_O_ID`, queues behind its FOR UPDATE lock. Without those waits it reruns after a commit-time conflict instead, and throughput falls to 1,985. In users, skew without disjoint columns (θ=0.99, 0%) defeats `row` and `cell`, while deltas keep `cell+delta` 3.4× ahead of InnoDB without fsync.
 
-### Prepared statements
+#### Prepared statements
 
 No per-commit fsync, 32 clients; completed requests/s.
 
@@ -218,11 +317,11 @@ No per-commit fsync, 32 clients; completed requests/s.
 
 Prepared statements skip parsing in both engines, so the ratios hold: 7.6× on TPC-C at 1 warehouse and 53× on the hot account.
 
-## Where the time goes
+### Where the time goes
 
 Profiles with fsync per commit, in `bench/results/i7i/profile/`: `top` for CPU per process and per thread, `perf record -a` for samples by binary and symbol, `perf trace -s` for system calls per thread, and `perf sched` for wake-up delays.
 
-### 128 clients, no contention
+#### 128 clients, no contention
 
 Users at θ=0.5, one 30-second run per engine.
 
@@ -242,7 +341,7 @@ InnoDB's connection threads spend 43% of all samples in its redo log and latches
 
 Neither engine runs out of CPU. Each transaction makes several round trips between the client and MySQL over loopback TCP, each waking a client goroutine and a server thread, and those round trips cap both engines. The client shares the machine with the server; a separate client machine was not measured. `celltnx`'s store writer runs at 64% of a core, and its p50 is 38% above InnoDB's.
 
-### 8 clients, uniform transfers
+#### 8 clients, uniform transfers
 
 | | Completed requests/s | p50 | Blocking waits per connection, 5 s |
 |---|---|---|---|
@@ -251,7 +350,7 @@ Neither engine runs out of CPU. Each transaction makes several round trips betwe
 
 InnoDB's log writer thread never sleeps: in a 3-second sample it ran for 2,965 ms and switched out 1,826 times, and its flush thread called `fdatasync` 19,000 times a second. Its connection threads spin until their commit is durable. `celltnx`'s writer wrote 4,800 times a second, one direct `pwritev2` of two commits, 31 µs each, and spent two-thirds of its time waiting for work. Each commit wakes the writer and is woken in turn, so a connection sleeps about 170 µs per commit.
 
-### Engine profile
+#### Engine profile
 
 `perf record` of `mysqld` and the engine's counters over 10 seconds of `cell+delta` runs without fsync:
 
@@ -264,7 +363,7 @@ InnoDB's log writer thread never sleeps: in a 3-second sample it ran for 2,965 m
 
 The ledger at 128 clients queues on the commit lock. Each commit holds it 7.5 µs and waits 1.2 ms for it, most of a transfer's 1.4 ms p50, so about 100 of the 128 connections wait on the lock at any moment. Hand-offs between waiters stretch each commit's turn to about 12 µs. The ledger tops out near that rate, 85,000 transfers a second without fsync, with one hot account or none, at 128 and 256 clients alike.
 
-### Group wait
+#### Group wait
 
 After each sync, the store's writer may wait for the clients it just acknowledged to commit again, so they share the next sync. The wait lasts at most `celltnx_group_wait_us` or as long as the previous flush took, whichever is less: tens of microseconds on this drive. `group-wait.csv` holds runs with the cap at 50 µs and at 0, which turns the wait off.
 
@@ -277,7 +376,7 @@ After each sync, the store's writer may wait for the clients it just acknowledge
 
 Each column comes from a separate server run, and the three stay within 5% of each other.
 
-## What the numbers say
+### What the numbers say
 
 - **Contention is where `celltnx` wins.** A hot account serializes InnoDB at 1,100–1,900 completed requests/s whatever the clients or fsync; `cell+delta` runs it at 56,000–85,000 from 32 clients up, 40–57× InnoDB.
 - **Long transactions widen the gap.** InnoDB holds a row lock across every pause inside the transaction, and a delta holds nothing: 92× with 1 ms pauses and fsync at 128 clients.
@@ -287,7 +386,9 @@ Each column comes from a separate server run, and the three stay within 5% of ea
 - **Without contention, everything around the engine sets the pace.** The storage engine takes 5% of the busy CPU; MySQL, the kernel's networking and the client take the rest. From 32 to 128 clients, throughput ties within 8%, and `celltnx` gets there on less than half InnoDB's CPU; at 256 clients InnoDB's uniform rate falls and `celltnx` leads 1.5×.
 - **Two costs remain in `celltnx`'s commit path.** At 8 clients each commit sleeps through two thread handoffs, so InnoDB commits 1.5–2.2× faster. From 128 clients, the global commit lock caps the ledger near 85,000 transfers a second. A committing thread could flush its own group instead of handing it to the writer, and one holder of the commit lock could commit the transactions queued behind it.
 
-## Reproducing
+### Reproducing the historical workloads
+
+Use the original driver at `398b333` to reproduce the historical accounting. The current driver reports successful commits separately.
 
 On an i7i.12xlarge running Ubuntu 26.04, format one instance-store drive as ext4 at `/mnt/nvme`, install the toolchain (GCC, CMake, Ninja, Bison, OpenSSL, libaio, libtirpc, Go 1.26, Rust 1.97), clone the repository there and set `MYSQL_ROOT=/mnt/nvme/celltnx`, so the build and the data directories live on the instance store. Then:
 
