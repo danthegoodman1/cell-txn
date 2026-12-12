@@ -1,0 +1,23 @@
+name: Database checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: 3
+      CARGO_BUILD_JOBS: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libboost-context-dev libgtest-dev
+      - run: store/lionturtle/fetch.sh
+      - run: cmake --preset release && cmake --build --preset release
+      - run: ctest --test-dir build/release --output-on-failure
+      - run: build/release/sim -seeds 1000 -refresh -1 -workers 3

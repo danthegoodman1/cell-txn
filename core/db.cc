@@ -206,6 +206,13 @@ Status DB::Registry::Check() {
 
 DB::DB(Options opts, std::vector<Schema> schemas)
     : opts_(std::move(opts)), readers_(std::make_unique<Registry>()), dur_(std::make_unique<Durability>()) {
+  if (opts_.store) {
+    auto restrict = [](size_t &limit, size_t physical) {
+      if (physical && (!limit || physical < limit)) limit = physical;
+    };
+    restrict(opts_.max_key_bytes, opts_.store->MaxKeyBytes());
+    restrict(opts_.max_row_bytes, opts_.store->MaxRowBytes());
+  }
   table_lists_.push_back(std::make_unique<std::vector<Table *>>());
   tables_.store(table_lists_.back().get());
   for (size_t i = 0; i < schemas.size(); i++) {
@@ -485,10 +492,11 @@ void DB::Retire(uint64_t ts, std::vector<Version *> &tails) {
 }
 
 Status DB::WaitDurable(uint64_t ts) {
+  if (Stopped()) return Code::kClosed;
   if (opts_.store == nullptr || opts_.no_sync || bugAckBeforeSync) return {};
   bool closed = false;
   Wait(dur_->durable_cond, [&] {
-    if (dur_->failed || dur_->closed) {
+    if (Stopped()) {
       closed = true;
       return true;
     }
@@ -503,12 +511,12 @@ uint64_t DB::DurableTs() {
 }
 
 bool DB::WaitWork() {
-  bool open = true;
+  bool work = false;
   Wait(dur_->work, [&] {
-    open = !dur_->closed && !dur_->failed;
-    return !open || !dur_->queue.empty();
+    work = state_.load() != State::kFailed && !dur_->queue.empty();
+    return work || Stopped();
   });
-  return open;
+  return work;
 }
 
 Status DB::Flush() {
@@ -516,11 +524,9 @@ Status DB::Flush() {
   std::vector<Commit> batch;
   {
     std::lock_guard g(d.mu);
+    if (state_.load() == State::kFailed) return Code::kClosed;
+    if (d.queue.empty()) return {};
     batch.swap(d.queue);
-  }
-  if (batch.empty()) return {};
-  {
-    std::lock_guard g(d.mu);
     d.last_batch = batch.size();
   }
   bool timed = opts_.gather && opts_.now;
@@ -528,26 +534,27 @@ Status DB::Flush() {
   Status st = opts_.store->Write(batch);
   if (st.ok()) st = opts_.store->Sync();
   int64_t took = timed ? opts_.now() - t0 : 0;
+  if (!st.ok()) {
+    // Some or none of this batch may have landed. Never write across it.
+    Stop(State::kFailed);
+    return st;
+  }
   std::vector<Version *> freed;
   {
     std::lock_guard g(d.mu);
     d.last_flush_ns = took;
-    if (!st.ok()) {
-      d.failed = true;
-    } else {
-      uint64_t flushed = batch.back().ts;
-      d.durable = flushed;
-      if (bugAckJoined && !d.queue.empty()) d.durable = d.queue.back().ts;
-      // A chain trimmed by the commit at ts holds versions older than ts,
-      // which are written once everything through ts-1 is.
-      size_t i = 0;
-      while (i < d.limbo.size() && d.limbo[i].first <= flushed + 1) freed.push_back(d.limbo[i++].second);
-      d.limbo.erase(d.limbo.begin(), d.limbo.begin() + i);
+    uint64_t flushed = batch.back().ts;
+    d.durable = flushed;
+    if (bugAckJoined && !d.queue.empty()) d.durable = d.queue.back().ts;
+    // A chain trimmed by the commit at ts holds versions older than ts.
+    while (!d.limbo.empty() && d.limbo.front().first <= flushed + 1) {
+      freed.push_back(d.limbo.front().second);
+      d.limbo.pop_front();
     }
   }
   d.durable_cond.notify_all();
   for (Version *v : freed) Version::FreeChain(v);
-  return st;
+  return {};
 }
 
 Status DB::RunWriter() {
@@ -571,11 +578,15 @@ Status DB::RunWriter() {
   return {};
 }
 
-void DB::Close() {
+void DB::Close() { Stop(State::kClosing); }
+
+void DB::Stop(State state) {
+  Lock();
   {
     std::lock_guard g(dur_->mu);
-    dur_->closed = true;
+    if (state_.load() != State::kFailed) state_.store(state, std::memory_order_release);
   }
+  Unlock();
   dur_->work.notify_all();
   dur_->durable_cond.notify_all();
 }

@@ -131,6 +131,9 @@ class Status;
 class Store {
  public:
   virtual ~Store() = default;
+  // Usable sizes after store-specific framing. Zero means unbounded.
+  virtual size_t MaxKeyBytes() const { return 0; }
+  virtual size_t MaxRowBytes() const { return 0; }
   virtual Status Write(std::span<const Commit> batch) = 0;
   virtual Status Sync() = 0;
 };
@@ -326,7 +329,10 @@ class DB {
   // blocks until the writer has commits to flush or the DB closes, and
   // reports whether to keep running. Flush writes and syncs every queued
   // commit; a failure is permanent. RunWriter flushes until the DB closes
-  // or a flush fails. Close stops the writer and fails pending waits.
+  // or a flush fails. Only one consumer may call Flush or RunWriter.
+  // Close stops admission and fails pending waits. A healthy writer
+  // drains its queue before returning. A failed writer never drains.
+  bool Stopped() const { return state_.load(std::memory_order_acquire) != State::kOpen; }
   uint64_t DurableTs();
   bool WaitWork();
   Status Flush();
@@ -369,6 +375,12 @@ class DB {
   // them, and freed otherwise.
   void Retire(uint64_t ts, std::vector<Version *> &tails);
   Status WaitDurable(uint64_t ts);
+
+  // Transitions hold the commit lock and the durability mutex in that
+  // order. Readers and the async acknowledgment path need only a load.
+  enum class State { kOpen, kClosing, kFailed };
+  std::atomic<State> state_{State::kOpen};
+  void Stop(State state);
 
   Options opts_;
   // tables_ lists every table by ID, base and index alike; DDL replaces the

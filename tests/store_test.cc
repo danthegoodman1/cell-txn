@@ -43,12 +43,52 @@ TEST(LionturtleStore, RowEncoding) {
                             Value::Str(""),   Value::Str(big), Value::Str(std::string_view("a\0b", 3))};
   std::string b;
   lionturtle::EncodeRow(row, &b);
+  EXPECT_EQ(b.size(), EncodedSize(row));
   std::vector<Value> got;
   ASSERT_TRUE(lionturtle::DecodeRow(b, &got));
   ASSERT_EQ(got.size(), row.size());
   for (size_t i = 0; i < row.size(); i++) EXPECT_TRUE(got[i] == row[i]) << i;
   for (size_t n = 0; n < b.size(); n++) EXPECT_FALSE(lionturtle::DecodeRow(std::string_view(b).substr(0, n), &got)) << n;
   EXPECT_FALSE(lionturtle::DecodeRow(b + "x", &got));
+}
+
+TEST(LionturtleStore, PhysicalLimits) {
+  std::string dir = TempDir("limits");
+  {
+    std::unique_ptr<Store> st;
+    MUST(Store::Open(dir, &st));
+    DB db(Options{.store = st.get()}, {Schema{.name = "t", .cols = {"v"}}});
+    st->Bind(0, 1);
+    auto tx = db.Begin();
+    std::string k(65526, 'k');
+    std::vector<Value> row = {Value::Int(42)};
+    EXPECT_EQ(tx->Insert(0, k + "x", row).code(), Code::kTooLarge);
+    MUST(tx->Insert(0, k, row));
+    for (int n : {0, 127, 128, 16383, 16384, 2097151, 2097152, (16 << 20) - 6, (16 << 20) - 5}) {
+      std::string payload(n, 'v'), encoded;
+      row[0] = Value::Str(payload);
+      lionturtle::EncodeRow(row, &encoded);
+      ASSERT_EQ(EncodedSize(row), encoded.size());
+      if (n == (16 << 20) - 6) MUST(tx->Insert(0, "max", row));
+      if (n == (16 << 20) - 5) {
+        EXPECT_EQ(tx->Insert(0, "over", row).code(), Code::kTooLarge);
+      }
+    }
+    MUST(tx->Install());
+    db.Close();
+    MUST(db.RunWriter());  // healthy close drains
+    EXPECT_EQ(db.DurableTs(), 1u);
+    int count = 0;
+    MUST(st->Load(1, [&](std::string_view key, Row r) {
+      EXPECT_TRUE(key == k || key == "max");
+      if (key == "max") {
+        EXPECT_EQ(EncodedSize(r), 16u << 20);
+      }
+      count++;
+    }));
+    EXPECT_EQ(count, 2);
+  }
+  std::filesystem::remove_all(dir);
 }
 
 // Rows written through a DB survive reopening under their durable table

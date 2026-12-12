@@ -443,6 +443,50 @@ TEST(Txn, RefreshPinsEarlierRows) {
   MUST(db.CheckInvariants());
 }
 
+// Simulate a second commit arriving while the writer has the first batch.
+// A failed flush must remain terminal through Close, even without sync waits.
+TEST(Txn, FailedWriterNeverSkipsABatch) {
+  for (bool async : {false, true}) {
+    for (bool fail_sync : {false, true}) {
+      struct FailingStore : Store {
+        std::function<void()> during;
+        bool fail_sync;
+        int writes = 0;
+        Status Write(std::span<const Commit> batch) override {
+          EXPECT_EQ(batch.size(), 1u);
+          writes++;
+          during();
+          return fail_sync ? Code::kOk : Code::kIo;
+        }
+        Status Sync() override { return Code::kIo; }
+      } store;
+      store.fail_sync = fail_sync;
+      DB db(Options{.store = &store, .no_sync = async}, {OtherSchema()});
+      auto a = db.Begin();
+      MUST(a->Insert(0, A, Ints({1})));
+      MUST(a->Install());
+      auto reader = db.Begin(), queued = db.Begin(), later = db.Begin();
+      MUST(later->Insert(0, K(3), Ints({3})));
+      store.during = [&] {
+        MUST(queued->Insert(0, B, Ints({2})));
+        MUST(queued->Install());
+      };
+      WANT_CODE(db.RunWriter(), Code::kIo);
+      WANT_CODE(queued->WaitDurable(), Code::kClosed);
+      WANT_CODE(a->WaitDurable(), Code::kClosed);
+      WANT_CODE(reader->Commit(), Code::kClosed);
+      WANT_CODE(later->Commit(), Code::kClosed);
+      WANT_CODE(db.Begin()->Insert(0, A, Ints({3})), Code::kClosed);
+      EXPECT_EQ(db.LastCommitTs(), 2u);
+      db.Close();
+      EXPECT_FALSE(db.WaitWork());
+      WANT_CODE(db.Flush(), Code::kClosed);
+      EXPECT_EQ(db.DurableTs(), 0u);
+      EXPECT_EQ(store.writes, 1);
+    }
+  }
+}
+
 // Size limits: a write past the row limit fails at once, and a merge that
 // grows past it fails at commit before anything installs.
 TEST(Txn, RowSizeLimit) {

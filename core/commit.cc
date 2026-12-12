@@ -19,6 +19,10 @@ Status Txn::WaitDurable() {
 Status Txn::Install() {
   if (done_) return Code::kDone;
   done_ = true;
+  if (db_->Stopped()) {
+    EndSnapshot();
+    return Code::kClosed;
+  }
   DB *db = db_;
   std::vector<WSlot> ws;
   for (const WSlot &s : writes_)
@@ -79,6 +83,7 @@ static Version *Trim(Version *v, uint64_t horizon, uint32_t *kept) {
 
 Status Txn::CommitLocked(std::vector<WSlot> &ws) {
   DB *db = db_;
+  if (db->Stopped()) return Code::kClosed;
   uint64_t ts = db->last_.load(std::memory_order_relaxed) + 1;
   if (Status st = Validate(); !st.ok()) return st;
   std::vector<InstallRec> ins;

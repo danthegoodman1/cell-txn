@@ -1,0 +1,11 @@
+CREATE TABLE boundary (id INT PRIMARY KEY, v LONGBLOB) ENGINE=CELLTNX;
+INSERT INTO boundary VALUES (1, REPEAT('v',16777197));
+INSERT INTO boundary VALUES (2, REPEAT('v',16777198));
+ERROR 42000: Row size too large. The maximum row size for the used table type, not counting BLOBs, is 16777216. This includes storage overhead, check the manual. You have to change some columns to TEXT or BLOBs
+INSERT INTO boundary VALUES (3, 'still writable');
+# restart
+SELECT id,LENGTH(v) FROM boundary ORDER BY id;
+id	LENGTH(v)
+1	16777197
+3	14
+DROP TABLE boundary;

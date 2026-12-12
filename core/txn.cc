@@ -147,6 +147,7 @@ Status Txn::GetImpl(int tbl, std::string_view pk, ColMask cols, bool track, bool
   *found = false;
   row->clear();
   if (done_) return Code::kDone;
+  if (db_->Stopped()) return Code::kClosed;
   cols &= ~kExists;
   CheckCols(tbl, cols);
   RowKey k{tbl, pk};
@@ -228,6 +229,7 @@ Status Txn::ScanRows(int tbl, int idx, std::string_view lo, std::string_view hi,
 Status Txn::ScanImpl(int tbl, std::string_view lo, std::string_view hi, ScanSpec sp, std::vector<Rec> *out) {
   out->clear();
   if (done_) return Code::kDone;
+  if (db_->Stopped()) return Code::kClosed;
   sp.pred &= ~kExists;
   sp.proj &= ~kExists;
   CheckCols(tbl, sp.pred | sp.proj);
@@ -272,6 +274,7 @@ Status Txn::IndexScanImpl(int tbl, int idx, std::string_view lo, std::string_vie
                           std::vector<Rec> *out) {
   out->clear();
   if (done_) return Code::kDone;
+  if (db_->Stopped()) return Code::kClosed;
   sp.pred &= ~kExists;
   sp.proj &= ~kExists;
   CheckCols(tbl, sp.pred | sp.proj);
@@ -413,6 +416,7 @@ Status Txn::CheckSize(int tbl, std::string_view pk, Row row) const {
 
 Status Txn::Update(int tbl, std::string_view pk, ColMask written, const std::function<Status(Write *)> &fn) {
   if (done_) return Code::kDone;
+  if (db_->Stopped()) return Code::kClosed;
   Table *tb = table(tbl);
   RowKey k{tbl, pk};
   RowNode *n;
@@ -475,6 +479,7 @@ Status Txn::Add(int tbl, std::string_view pk, int col, int64_t delta) {
 
 Status Txn::Insert(int tbl, std::string_view pk, Row row) {
   if (done_) return Code::kDone;
+  if (db_->Stopped()) return Code::kClosed;
   Table *tb = table(tbl);
   if (row.size() != size_t(tb->width)) throw InvariantError("txn: Insert row has the wrong width");
   if (Status st = CheckSize(tbl, pk, row); !st.ok()) return st;
@@ -495,6 +500,7 @@ Status Txn::Insert(int tbl, std::string_view pk, Row row) {
 
 Status Txn::Delete(int tbl, std::string_view pk) {
   if (done_) return Code::kDone;
+  if (db_->Stopped()) return Code::kClosed;
   RowKey k{tbl, pk};
   RowNode *n;
   bool ok;
@@ -565,6 +571,7 @@ bool Txn::Changed(int tbl, std::string_view pk) const {
 
 Status Txn::Refresh() {
   if (done_) return Code::kDone;
+  if (db_->Stopped()) return Code::kClosed;
   DB *db = db_;
   Status st;
   uint64_t ts = 0;

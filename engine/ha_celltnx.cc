@@ -688,7 +688,6 @@ static int Deinit(void *) {
   if (engine->store) {
     engine->db->Close();
     engine->writer.join();
-    (void)engine->db->Flush();  // commits queued as the writer stopped
   }
   engine->db.reset();
   delete engine;
@@ -730,6 +729,7 @@ int ha_celltnx::Fail(const Status &st, const char *what) {
     case Code::kNotFound:
       return HA_ERR_KEY_NOT_FOUND;
     case Code::kTooLarge:
+      my_error(ER_TOO_BIG_ROWSIZE, MYF(0), long(16 << 20));
       return HA_ERR_TOO_BIG_ROW;
     default:
       my_printf_error(ER_INTERNAL_ERROR, "celltnx %s: %s", MYF(0), what, st.Message().c_str());
