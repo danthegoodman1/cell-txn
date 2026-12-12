@@ -142,7 +142,12 @@ int main(int argc, char **argv) {
         snprintf(key, sizeof key, "%-10s %-6s %s", ModeName(r.params.mode), r.params.workload.c_str(),
                  r.params.durable ? "durable" : "memory");
         cover[key]++;
-        if (!r.err.empty()) failures.push_back(r);
+        if (!r.err.empty()) {
+          failures.push_back(r);
+          // Self-tests need one witness. Finish every already assigned
+          // seed so the earliest witness is independent of worker order.
+          if (!f.bug.empty() && f.golden.empty()) next.store(f.seeds);
+        }
         if (!f.golden.empty()) results.push_back(r);
         if (!deterministic) nondet.push_back(s);
       }

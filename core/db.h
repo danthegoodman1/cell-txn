@@ -439,6 +439,13 @@ class Txn {
   // indexed columns.
   Status IndexScan(int tbl, int idx, std::string_view lo, std::string_view hi, ColMask pred, ColMask proj,
                    const Match &match, std::vector<Rec> *out);
+  // An ordered cursor is valid within the opening transaction and
+  // statement. Use BeginStatement if writing during iteration. The first
+  // step chooses the starting end. Subsequent steps can change direction.
+  class Cursor;
+  Status OpenScan(int tbl, int idx, std::string_view lo, std::string_view hi, ColMask track, Cursor *c);
+  Status NextRow(Cursor *c, bool reverse, Rec *out, bool *found);
+
   // ScanRows returns whole rows in [lo, hi) of the primary key (idx < 0) or
   // of secondary index idx, recording reads of only track, Exists and the
   // indexed columns.
@@ -521,10 +528,11 @@ class Txn {
     RowKey k;
     RowNode *n;
     ColMask mask;
+    int claimant = -1;  // unique index entry only, a slot in writes_
   };
   struct ScanRange {
     int tbl;
-    std::string_view lo, hi;  // bucket keys; an empty hi is unbounded
+    std::string lo, hi;  // bucket keys; an empty hi is unbounded
   };
   struct WSlot {
     RowKey k;
@@ -536,11 +544,14 @@ class Txn {
   struct Undo {
     int i;
     Write *prev;
+    size_t claim_start;
+  };
+  struct ClaimUndo {
+    int read, prev;
   };
   struct ScanSpec {
     ColMask pred = 0, proj = 0;
     const Match *match = nullptr;
-    bool full = false;  // return whole rows
   };
   struct OwnRow {
     std::string_view key;
@@ -551,11 +562,11 @@ class Txn {
 
   Table *table(int tbl) const { return db_->table(tbl); }
   RowKey Key(int tbl, std::string_view pk);
-  void Record(const RowKey &k, RowNode *n, ColMask mask);
+  int Record(const RowKey &k, RowNode *n, ColMask mask);
   Write *Pending(const RowKey &k) const;
   Write *Seen(int i) const;
   Write *SeenPending(const RowKey &k) const;
-  void Put(const RowKey &k, RowNode *n, Write *w);
+  void Put(const RowKey &k, RowNode *n, Write *w, std::span<const int> claims = {});
   Row Snapshot(RowNode *n) const;
   Status View(RowNode *n, const Write *w, Row *out);
   ColMask ReadMask(ColMask cols, const Write *w) const;
@@ -565,13 +576,14 @@ class Txn {
   void Visit(const RowKey &k, RowNode *n, const Write *w, Row row, const ScanSpec &sp, std::vector<Rec> *out);
   Status Own(int tbl, const std::function<std::string_view(std::string_view pk, Row row)> &key, std::string_view lo,
              std::string_view hi, std::vector<OwnRow> *out);
+  void ExtendRange(Cursor *c, bool reverse);
   void RecordRange(Table *tb, std::string_view lo, std::string_view hi);
   Status ScanImpl(int tbl, std::string_view lo, std::string_view hi, ScanSpec sp, std::vector<Rec> *out);
   Status IndexScanImpl(int tbl, int idx, std::string_view lo, std::string_view hi, ScanSpec sp,
                        std::vector<Rec> *out);
   Write *Existing(const RowKey &k, RowNode **n, bool *exists);
   Write *ExistingForSet(const RowKey &k, RowNode **n, bool *exists);
-  Status CheckUnique(Table *tb, std::string_view pk, Row row, ColMask written);
+  Status CheckUnique(Table *tb, std::string_view pk, Row row, ColMask written, std::vector<int> *claims);
   Status Update(int tbl, std::string_view pk, ColMask written, const std::function<Status(Write *)> &fn);
   Write *NewWrite(Kind kind, bool existed, uint32_t width);
   Write *Clone(const Write *w);
@@ -601,6 +613,7 @@ class Txn {
   std::vector<WSlot> writes_;  // first-write order, for deterministic commits
   FlatMap<RowKey, int, RowKeyHash> wpos_;
   std::vector<Undo> undo_;
+  std::vector<ClaimUndo> claim_undo_;
 
   // While a statement is open, reads see this transaction's writes as they
   // stood when it began: a slot whose stmt_epoch matches holds its write
@@ -608,6 +621,20 @@ class Txn {
   // (existence, uniqueness) still see every write.
   int stmt_ = 0;
   uint64_t stmt_epoch_ = 1;
+};
+
+// Only statement-local changes need sorting. The committed side keeps
+// its current node, with one coalesced validation range per cursor.
+class Txn::Cursor {
+  friend class Txn;
+  Table *base_ = nullptr, *order_ = nullptr;
+  ColMask track_ = 0;
+  std::string lo_, hi_;
+  std::vector<OwnRow> own_;
+  std::optional<std::string_view> key_;
+  RowNode *node_ = nullptr;
+  std::optional<size_t> range_;
+  int end_ = 0;
 };
 
 // AddValue returns v+delta for an integer v, or kOverflow or kNotInteger.

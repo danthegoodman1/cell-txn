@@ -1019,21 +1019,21 @@ void ha_celltnx::InstallChecks() {
 }
 
 int ha_celltnx::Scan(int idx, std::string_view lo, std::string_view hi, bool reverse) {
-  rows_.clear();
   Prepare();
-  Status st = txn()->ScanRows(info_->id, idx, lo, hi, track_, &rows_);
-  if (!st.ok()) return Fail(st, "scan");
-  pos_ = reverse ? long(rows_.size()) - 1 : 0;
-  return 0;
+  reverse_ = reverse;
+  Status st = txn()->OpenScan(info_->id, idx, lo, hi, track_, &cursor_.emplace());
+  return st.ok() ? 0 : Fail(st, "scan");
 }
 
 int ha_celltnx::Emit(uchar *buf, int not_found) {
-  if (pos_ < 0 || pos_ >= long(rows_.size())) return not_found;
-  return Load(rows_[pos_], buf);
+  if (!cursor_) return not_found;
+  bool found;
+  if (Status st = txn()->NextRow(&*cursor_, reverse_, &rec_, &found); !st.ok()) return Fail(st, "scan");
+  return found ? Load(rec_, buf) : not_found;
 }
 
 int ha_celltnx::Step(uchar *buf, int dir) {
-  pos_ += dir;
+  reverse_ = dir < 0;
   return Emit(buf, HA_ERR_END_OF_FILE);
 }
 
@@ -1252,12 +1252,8 @@ int ha_celltnx::delete_row(const uchar *buf) {
 // --- reads ---
 
 int ha_celltnx::rnd_init(bool scan) {
-  rows_.clear();
-  pos_ = -1;
-  if (!scan) return 0;
-  if (int err = Scan(-1, "", "", false)) return err;
-  pos_ = -1;
-  return 0;
+  cursor_.reset();
+  return scan ? Scan(-1, "", "", false) : 0;
 }
 
 int ha_celltnx::rnd_next(uchar *buf) {
@@ -1266,7 +1262,7 @@ int ha_celltnx::rnd_next(uchar *buf) {
 }
 
 int ha_celltnx::rnd_end() {
-  rows_.clear();
+  cursor_.reset();
   return 0;
 }
 
@@ -1286,23 +1282,19 @@ int ha_celltnx::rnd_pos(uchar *buf, uchar *pos) {
                              : txn()->GetRow(info_->id, pk, track_, &vals_, &found);
   if (!st.ok()) return Fail(st, "read");
   if (!found) return HA_ERR_KEY_NOT_FOUND;
-  rows_.assign(1, Rec{std::string_view(), vals_});
-  pos_ = 0;
-  pk_store_ = pk;
-  rows_[0].pk = pk_store_;
-  return Load(rows_[0], buf);
+  cursor_.reset();
+  return Load(Rec{pk, vals_}, buf);
 }
 
 int ha_celltnx::index_init(uint idx, bool) {
   active_index = idx;
-  rows_.clear();
-  pos_ = -1;
+  cursor_.reset();
   return 0;
 }
 
 int ha_celltnx::index_end() {
   active_index = MAX_KEY;
-  rows_.clear();
+  cursor_.reset();
   return 0;
 }
 
@@ -1356,16 +1348,8 @@ int ha_celltnx::index_read_map(uchar *buf, const uchar *key, key_part_map map, e
       if (int err = LockRow(k, !for_update_)) return err;
     bool found;
     if (Status st = txn()->GetRow(info_->id, k, track_, &vals_, &found); !st.ok()) return Fail(st, "read");
-    if (!found) {
-      rows_.clear();
-      pos_ = -1;
-      return HA_ERR_KEY_NOT_FOUND;
-    }
-    rows_.assign(1, Rec{std::string_view(), vals_});
-    pos_ = 0;
-    pk_store_ = k;
-    rows_[0].pk = pk_store_;
-    return Load(rows_[0], buf);
+    cursor_.reset();
+    return found ? Load(Rec{k, vals_}, buf) : HA_ERR_KEY_NOT_FOUND;
   }
   int idx = ks.primary ? -1 : ks.core_index;
   std::string succ = keys::Succ(k);

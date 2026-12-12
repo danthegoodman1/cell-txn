@@ -15,17 +15,19 @@ size_t Txn::RowKeyHash::operator()(const RowKey &k) const {
 
 Txn::~Txn() { Abort(); }
 
-void Txn::Record(const RowKey &k, RowNode *n, ColMask mask) {
-  if (db_->opts_.mode == Mode::kRow) mask = table(k.tbl)->all | kExists;
+int Txn::Record(const RowKey &k, RowNode *n, ColMask mask) {
+  if (mask && db_->opts_.mode == Mode::kRow) mask = table(k.tbl)->all | kExists;
   if (int *i = rpos_.Find(k)) {
     Read &r = reads_[*i];
     r.mask |= mask;
     if (r.n == nullptr) r.n = n;
-    return;
+    return *i;
   }
   RowKey kk{k.tbl, arena_.Copy(k.pk)};
-  rpos_.Insert(kk, int(reads_.size()));
+  int i = int(reads_.size());
+  rpos_.Insert(kk, i);
   reads_.push_back({kk, n, mask});
+  return i;
 }
 
 Txn::Write *Txn::Pending(const RowKey &k) const {
@@ -52,7 +54,7 @@ void Txn::EndStatement() {
   if (stmt_ > 0 && --stmt_ == 0) stmt_epoch_++;
 }
 
-void Txn::Put(const RowKey &k, RowNode *n, Write *w) {
+void Txn::Put(const RowKey &k, RowNode *n, Write *w, std::span<const int> claims) {
   int i;
   if (int *p = wpos_.Find(k)) {
     i = *p;
@@ -68,8 +70,13 @@ void Txn::Put(const RowKey &k, RowNode *n, Write *w) {
     s.stmt_prev = s.w;
     s.stmt_epoch = stmt_epoch_;
   }
-  undo_.push_back({i, s.w});
+  undo_.push_back({i, s.w, claim_undo_.size()});
   s.w = w;
+  for (int read : claims) {
+    int &owner = reads_[read].claimant;
+    claim_undo_.push_back({read, owner});
+    owner = i;
+  }
 }
 
 Row Txn::Snapshot(RowNode *n) const {
@@ -182,10 +189,7 @@ void Txn::Visit(const RowKey &k, RowNode *n, const Write *w, Row row, const Scan
   if (!matched) return;
   if (ColMask m = ReadMask(sp.proj, w)) Record(k, n, m);
   Rec rec{k.pk, {}};
-  if (sp.full)
-    rec.row.assign(row.begin(), row.end());
-  else
-    Project(row, sp.pred | sp.proj, &rec.row);
+  Project(row, sp.pred | sp.proj, &rec.row);
   out->push_back(std::move(rec));
 }
 
@@ -209,21 +213,156 @@ Status Txn::Own(int tbl, const std::function<std::string_view(std::string_view p
 
 void Txn::RecordRange(Table *tb, std::string_view lo, std::string_view hi) {
   unsigned bits = db_->opts_.bucket_bits;
-  ScanRange r{tb->id, arena_.Copy(tb->BucketOf(lo, bits)), {}};
-  if (!hi.empty()) r.hi = arena_.Copy(tb->BucketOf(hi, bits));
+  ScanRange r{tb->id, tb->BucketOf(lo, bits), {}};
+  if (!hi.empty()) r.hi = tb->BucketOf(hi, bits);
   scans_.push_back(r);
 }
 
 Status Txn::Scan(int tbl, std::string_view lo, std::string_view hi, ColMask pred, ColMask proj, const Match &match,
                  std::vector<Rec> *out) {
-  return ScanImpl(tbl, lo, hi, ScanSpec{pred, proj, &match, false}, out);
+  return ScanImpl(tbl, lo, hi, ScanSpec{pred, proj, &match}, out);
+}
+
+Status Txn::OpenScan(int tbl, int idx, std::string_view lo, std::string_view hi, ColMask track, Cursor *c) {
+  if (done_) return Code::kDone;
+  if (db_->Stopped()) return Code::kClosed;
+  CheckCols(tbl, track & ~kExists);
+  *c = Cursor{};
+  c->base_ = table(tbl);
+  IndexDef *ix = idx < 0 ? nullptr : c->base_->indexes()[idx];
+  c->order_ = ix ? ix->tbl : c->base_;
+  c->track_ = track | (ix ? ix->def.cols : 0);
+  c->lo_ = lo;
+  c->hi_ = hi;
+  std::string scratch;
+  auto entry = [&](std::string_view pk, Row row) {
+    if (!ix) return pk;
+    // Own keys are sorted once. Validate their inputs even if excluded
+    // from this range, and before any later snapshot refresh.
+    const Write *w = SeenPending({tbl, pk});
+    if (ColMask mask = ReadMask(ix->def.cols, w)) Record({tbl, pk}, nullptr, mask);
+    ix->EntryKey(row, pk, &scratch);
+    return arena_.Copy(scratch);
+  };
+  return Own(tbl, entry, lo, hi, &c->own_);
+}
+
+Status Txn::NextRow(Cursor *c, bool reverse, Rec *out, bool *found) {
+  *found = false;
+  if (done_) return Code::kDone;
+  if (db_->Stopped()) return Code::kClosed;
+  int dir = reverse ? -1 : 1;
+  if (c->end_ == dir) return {};
+  auto &rows = c->order_->rows;
+  int tbl = c->base_->id;
+  bool secondary = c->order_ != c->base_;
+
+  auto &own = c->own_;
+  auto it = reverse ? own.end() : own.begin();
+  if (c->key_) {
+    it = std::ranges::lower_bound(own, *c->key_, {}, &OwnRow::key);
+    if (!reverse && it != own.end() && it->key == *c->key_) ++it;
+  }
+  if (reverse) it = it == own.begin() ? own.end() : std::prev(it);
+
+  // Locate the next visible committed entry, skipping all keys shadowed
+  // by writes visible at statement start.
+  RowNode *n;
+  if (reverse) {
+    auto bound = c->key_;
+    if (!bound && !c->hi_.empty()) bound = c->hi_;
+    n = rows.Before(bound);
+  } else if (c->node_) {
+    n = c->node_->Next();
+  } else {
+    n = rows.Seek(c->key_.value_or(c->lo_), nullptr, db_->interleave_hook());
+    if (n && c->key_ && n->key() == *c->key_) n = n->Next();
+  }
+  std::string_view pk;
+  // Stop at the pending candidate. Looking past it would repeatedly
+  // walk the entire suffix when every committed row has been updated.
+  while (n) {
+    if (!InRange(n->key(), c->lo_, c->hi_) ||
+        (it != own.end() && (reverse ? n->key() <= it->key : n->key() >= it->key))) {
+      n = nullptr;
+      break;
+    }
+    if (Version *v = Visible(n, read_ts_); v && !v->tombstone) {
+      pk = secondary ? v->row()[0].str() : n->key();
+      if (!SeenPending({tbl, pk})) break;
+    }
+    n = reverse ? rows.Before(n->key()) : n->Next();
+  }
+
+  Row row;
+  if (!n && it != own.end()) {
+    const WSlot &s = it->s;
+    pk = s.k.pk;
+    row = it->row;
+    if (pinned_) {
+      if (Status st = View(s.n, s.w, &row); !st.ok()) return st;
+    }
+    if (ColMask mask = ReadMask(c->track_, s.w)) Record(s.k, s.n, mask);
+    c->key_ = it->key;
+    c->node_ = nullptr;
+  } else if (n) {
+    RowNode *base = secondary ? c->base_->rows.Get(pk, db_->interleave_hook()) : n;
+    row = Snapshot(base);
+    db_->Invariant(!row.empty(), "scan entry has no row");
+    Record({tbl, pk}, base, c->track_ | kExists);
+    c->key_ = n->key();
+    c->node_ = n;
+  } else {
+    c->key_.reset();
+    c->node_ = nullptr;
+  }
+  c->end_ = row.empty() ? dir : 0;
+  ExtendRange(c, reverse);
+  if (!row.empty()) {
+    *found = true;
+    out->pk = pk;
+    out->row.assign(row.begin(), row.end());
+    db_->Point();
+  }
+  return {};
+}
+
+void Txn::ExtendRange(Cursor *c, bool reverse) {
+  // A step observes the gap up to and including the returned key's
+  // bucket. Only exhaustion observes the remaining gap to the bound.
+  unsigned bits = db_->opts_.bucket_bits;
+  auto bucket = [&](std::string_view key) { return c->order_->BucketOf(key, bits); };
+  if (!c->range_) {
+    c->range_ = scans_.size();
+    RecordRange(c->order_, c->lo_, c->hi_);
+    if (c->key_) {
+      ScanRange &r = scans_[*c->range_];
+      (reverse ? r.lo : r.hi) = bucket(*c->key_);
+    }
+  } else {
+    ScanRange &r = scans_[*c->range_];
+    if (reverse) {
+      r.lo = std::min(r.lo, bucket(c->key_.value_or(c->lo_)));
+    } else if (!c->key_ && c->hi_.empty()) {
+      r.hi.clear();
+    } else if (!r.hi.empty()) {
+      r.hi = std::max(r.hi, bucket(c->key_.value_or(c->hi_)));
+    }
+  }
 }
 
 Status Txn::ScanRows(int tbl, int idx, std::string_view lo, std::string_view hi, ColMask track,
                      std::vector<Rec> *out) {
-  ScanSpec sp{track, 0, nullptr, true};
-  if (idx < 0) return ScanImpl(tbl, lo, hi, sp, out);
-  return IndexScanImpl(tbl, idx, lo, hi, sp, out);
+  out->clear();
+  Cursor cursor;
+  if (Status st = OpenScan(tbl, idx, lo, hi, track, &cursor); !st.ok()) return st;
+  for (;;) {
+    Rec row;
+    bool found;
+    if (Status st = NextRow(&cursor, false, &row, &found); !st.ok()) return st;
+    if (!found) return {};
+    out->push_back(std::move(row));
+  }
 }
 
 Status Txn::ScanImpl(int tbl, std::string_view lo, std::string_view hi, ScanSpec sp, std::vector<Rec> *out) {
@@ -267,7 +406,7 @@ Status Txn::ScanImpl(int tbl, std::string_view lo, std::string_view hi, ScanSpec
 
 Status Txn::IndexScan(int tbl, int idx, std::string_view lo, std::string_view hi, ColMask pred, ColMask proj,
                       const Match &match, std::vector<Rec> *out) {
-  return IndexScanImpl(tbl, idx, lo, hi, ScanSpec{pred, proj, &match, false}, out);
+  return IndexScanImpl(tbl, idx, lo, hi, ScanSpec{pred, proj, &match}, out);
 }
 
 Status Txn::IndexScanImpl(int tbl, int idx, std::string_view lo, std::string_view hi, ScanSpec sp,
@@ -350,30 +489,41 @@ Txn::Write *Txn::ExistingForSet(const RowKey &k, RowNode **n, bool *exists) {
   return nullptr;
 }
 
-Status Txn::CheckUnique(Table *tb, std::string_view pk, Row row, ColMask written) {
-  std::string k, k2;
+// The index read already gives us a stable position for each distinct
+// claim. Only the snapshot owner and the latest claimant can still hold
+// this key. A move or delete can vacate it, so check them on a hit.
+Status Txn::CheckUnique(Table *tb, std::string_view pk, Row row, ColMask written, std::vector<int> *claims) {
+  std::string k, current;
   for (IndexDef *ix : tb->indexes()) {
     if (!ix->def.unique || (ix->def.cols & written) == 0) continue;
     k.clear();
     if (!ix->def.key(row, &k)) continue;
     RowNode *en = ix->tbl->rows.Get(k, db_->interleave_hook());
-    if (!bugUniqueNoRead) Record(RowKey{ix->tbl->id, k}, en, kExists);
-    std::optional<std::string_view> owner;
-    if (Version *v = Visible(en, read_ts_); v != nullptr && !v->tombstone) {
-      std::string_view o = v->row()[0].str();
-      if (o != pk && Pending(RowKey{tb->id, o}) == nullptr) owner = o;
-    }
-    for (const WSlot &s : writes_) {
-      if (owner) break;
-      if (s.k.tbl != tb->id || s.k.pk == pk || s.w == nullptr) continue;
+    int read = Record({ix->tbl->id, k}, en, bugUniqueNoRead ? 0 : kExists);
+    auto duplicate = [&](std::string_view owner) -> Status {
+      return Error{.code = Code::kDuplicateKey, .table = tb->id, .index = ix->def.name,
+                   .key = k, .owner = std::string(owner)};
+    };
+    auto check = [&](const WSlot &s) -> Status {
+      if (s.k.pk == pk || !s.w) return {};
       Row r;
-      if (View(s.n, s.w, &r).ok() && !r.empty()) {
-        k2.clear();
-        if (ix->def.key(r, &k2) && k2 == k) owner = s.k.pk;
+      if (Status st = View(s.n, s.w, &r); !st.ok()) return st;
+      current.clear();
+      if (!r.empty() && ix->def.key(r, &current) && current == k) return duplicate(s.k.pk);
+      return {};
+    };
+    if (Version *v = Visible(en, read_ts_); v && !v->tombstone) {
+      std::string_view owner = v->row()[0].str();
+      if (owner != pk) {
+        int *i = wpos_.Find({tb->id, owner});
+        if (!i || !writes_[*i].w) return duplicate(owner);
+        if (Status st = check(writes_[*i]); !st.ok()) return st;
       }
     }
-    if (owner)
-      return Error{.code = Code::kDuplicateKey, .table = tb->id, .index = ix->def.name, .key = k, .owner = std::string(*owner)};
+    if (int i = reads_[read].claimant; i >= 0) {
+      if (Status st = check(writes_[i]); !st.ok()) return st;
+    }
+    claims->push_back(read);
   }
   return {};
 }
@@ -431,6 +581,7 @@ Status Txn::Update(int tbl, std::string_view pk, ColMask written, const std::fun
   if (!ok) return Code::kNotFound;
   w = w == nullptr ? NewWrite(Kind::kUpdate, true, uint32_t(tb->width)) : Clone(w);
   if (Status st = fn(w); !st.ok()) return st;
+  std::vector<int> claims;
   if (written & tb->indexed()) {
     if (w->kind == Kind::kUpdate) {
       // A unique lookup (even one skipped for NULL) depends on the
@@ -441,14 +592,14 @@ Status Txn::Update(int tbl, std::string_view pk, ColMask written, const std::fun
     }
     Row row;
     if (Status st = View(n, w, &row); !st.ok()) return st;
-    if (Status st = CheckUnique(tb, pk, row, written); !st.ok()) return st;
+    if (Status st = CheckUnique(tb, pk, row, written, &claims); !st.ok()) return st;
   }
   if (db_->opts_.max_row_bytes != 0) {
     Row row;
     if (Status st = View(n, w, &row); !st.ok()) return st;
     if (Status st = CheckSize(tbl, pk, row); !st.ok()) return st;
   }
-  Put(k, n, w);
+  Put(k, n, w, claims);
   return {};
 }
 
@@ -509,10 +660,11 @@ Status Txn::Insert(int tbl, std::string_view pk, Row row) {
     return Error{.code = Code::kDuplicateKey, .table = tbl, .index = "PRIMARY", .key = std::string(pk), .owner = std::string(pk)};
   Value *vals = arena_.Array<Value>(row.size());
   for (size_t c = 0; c < row.size(); c++) vals[c] = Keep(arena_, row[c]);
-  if (Status st = CheckUnique(tb, pk, Row(vals, row.size()), tb->all); !st.ok()) return st;
+  std::vector<int> claims;
+  if (Status st = CheckUnique(tb, pk, Row(vals, row.size()), tb->all, &claims); !st.ok()) return st;
   Write *nw = NewWrite(Kind::kInsert, w != nullptr && w->existed, uint32_t(row.size()));
   nw->vals = vals;
-  Put(k, n, nw);
+  Put(k, n, nw, claims);
   return {};
 }
 
@@ -548,6 +700,11 @@ void Txn::RollbackTo(int sp) {
       ColMask lost = s.w->delta & ~(u.prev ? u.prev->delta : 0);
       if (lost) Record(s.k, s.n, lost);
     }
+    while (claim_undo_.size() > u.claim_start) {
+      ClaimUndo claim = claim_undo_.back();
+      reads_[claim.read].claimant = claim.prev;
+      claim_undo_.pop_back();
+    }
     s.w = u.prev;
   }
 }
@@ -572,6 +729,7 @@ void Txn::Reset(uint64_t read_ts) {
   reset(writes_);
   wpos_.Reset();
   reset(undo_);
+  reset(claim_undo_);
   stmt_ = 0;
   stmt_epoch_++;
   on_install = nullptr;

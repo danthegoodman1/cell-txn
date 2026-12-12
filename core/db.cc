@@ -145,7 +145,7 @@ Table::~Table() {
 
 std::string Table::BucketOf(std::string_view key, unsigned bits) const {
   std::string b(prefix, '\0');
-  memcpy(b.data(), key.data(), std::min<size_t>(prefix, key.size()));
+  if (!key.empty()) memcpy(b.data(), key.data(), std::min<size_t>(prefix, key.size()));
   for (int i = prefix - 1; i >= 0 && bits > 0; i--) {
     if (bits >= 8) {
       b[i] = 0;

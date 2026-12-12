@@ -91,6 +91,70 @@ TEST(LionturtleStore, PhysicalLimits) {
   std::filesystem::remove_all(dir);
 }
 
+// A writer can have a dependent transaction queued by the time the
+// store reports an error. Closing the store may sync a failed batch,
+// but it must never let the dependent transaction cross a missing one.
+TEST(LionturtleStore, ReopenAfterFailedBatch) {
+  for (bool async : {false, true}) {
+    for (bool fail_sync : {false, true}) {
+      struct Fault : celltnx::Store {
+        std::unique_ptr<lionturtle::Store> disk;
+        std::function<void()> during;
+        bool fail_sync;
+        Status Write(std::span<const Commit> batch) override {
+          if (during) {
+            during();
+            if (!fail_sync) return Code::kIo;
+          }
+          return disk->Write(batch);
+        }
+        Status Sync() override {
+          if (during && fail_sync) return Code::kIo;
+          return disk->Sync();
+        }
+      };
+      std::string dir = TempDir("prefix");
+      {
+        Fault store;
+        store.fail_sync = fail_sync;
+        MUST(Store::Open(dir, &store.disk));
+        store.disk->Bind(0, 1);
+        DB db(Options{.store = &store, .no_sync = async}, {Schema{.name = "markers", .cols = {"v"}}});
+        auto first = db.Begin();
+        MUST(first->Insert(0, "a", std::vector{Value::Int(1)}));
+        MUST(first->Install());
+        MUST(db.Flush());
+        auto second = db.Begin();
+        MUST(second->Insert(0, "b", std::vector{Value::Int(2)}));
+        MUST(second->Install());
+        store.during = [&] {
+          auto dependent = db.Begin();
+          std::vector<Value> row;
+          bool found;
+          MUST(dependent->Get(0, "b", Col(0), &row, &found));
+          ASSERT_TRUE(found);
+          MUST(dependent->Insert(0, "c", row));
+          MUST(dependent->Install());
+        };
+        EXPECT_EQ(db.RunWriter().code(), Code::kIo);
+        EXPECT_EQ(db.LastCommitTs(), 3u);
+        EXPECT_EQ(db.DurableTs(), 1u);
+        db.Close();
+        EXPECT_EQ(db.Flush().code(), Code::kClosed);
+      }
+      {
+        std::unique_ptr<Store> disk;
+        MUST(Store::Open(dir, &disk));
+        std::vector<std::string> keys;
+        MUST(disk->Load(1, [&](std::string_view key, Row) { keys.emplace_back(key); }));
+        EXPECT_EQ(keys, (fail_sync ? std::vector<std::string>{"a", "b"} : std::vector<std::string>{"a"}));
+        EXPECT_EQ(disk->Last(), keys.size());
+      }
+      std::filesystem::remove_all(dir);
+    }
+  }
+}
+
 // Rows written through a DB survive reopening under their durable table
 // IDs, and a dropped or unbound table keeps nothing.
 TEST(LionturtleStore, DurableTables) {
