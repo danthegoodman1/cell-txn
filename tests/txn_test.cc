@@ -443,6 +443,77 @@ TEST(Txn, RefreshPinsEarlierRows) {
   MUST(db.CheckInvariants());
 }
 
+TEST(Txn, InterruptedPreparation) {
+  struct Journal : Store {
+    std::vector<std::string> keys;
+    Status Write(std::span<const Commit> batch) override {
+      for (auto &c : batch)
+        for (auto &w : c.writes) keys.emplace_back(w.key);
+      return {};
+    }
+    Status Sync() override { return {}; }
+  };
+  for (bool durable : {false, true}) {
+    Journal journal;
+    std::function<void()> interrupt;
+    Options o;
+    if (durable) o.store = &journal;
+    o.interleave = [&] { if (interrupt) interrupt(); };
+    o.wait = [](auto ready) { EXPECT_TRUE(ready()); };
+    DB db(o, {OtherSchema()});
+    auto reader = db.Begin(), w = db.Begin();
+    const std::string key = "xzz";
+    ASSERT_GT(LevelOf(key), 1);
+    MUST(w->Insert(0, key, Ints({1})));
+    MUST(w->Insert(0, B, Ints({2})));
+    int calls = 0;
+    interrupt = [&] {
+      ++calls;
+      if (calls == 3) {  // between level zero and level one
+        EXPECT_FALSE(reader->Changed(0, key));
+        EXPECT_EQ(db.CountRange(0, -1, "", "", 10), 0u);
+      }
+      if (calls == 2 + LevelOf(key)) throw std::bad_alloc();
+    };
+    EXPECT_THROW(w->Install(), std::bad_alloc);
+    interrupt = nullptr;
+    EXPECT_EQ(db.LastCommitTs(), 0u);
+    MUST(db.CheckInvariants());
+
+    auto next = db.Begin();
+    MUST(next->Insert(0, A, Ints({3})));
+    MUST(next->Install());
+    if (durable) {
+      MUST(db.Flush());
+      EXPECT_EQ(journal.keys, std::vector<std::string>{A});
+    }
+    EXPECT_FALSE(reader->Changed(0, key));
+    EXPECT_EQ(db.CountRange(0, -1, "", "", 10), 1u);
+    auto reuse = db.Begin();
+    MUST(reuse->Insert(0, key, Ints({4})));
+    MUST(reuse->Install());
+    EXPECT_TRUE(reader->Changed(0, key));
+    MUST(db.CheckInvariants());
+  }
+}
+
+TEST(Txn, EstimateDuringTrim) {
+  auto db = Open(Mode::kCellDelta, 10);
+  std::atomic<bool> done{false};
+  std::thread optimizer([&] {
+    do {
+      EXPECT_EQ(db->CountRange(kUsers, -1, "", "", 10), 2u);
+    } while (!done);
+  });
+  for (int i = 0; i < 3000; i++) {
+    auto tx = db->Begin();
+    EXPECT_TRUE(tx->Add(kUsers, A, kWallet, 1).ok());
+    EXPECT_TRUE(tx->Commit().ok());
+  }
+  done = true;
+  optimizer.join();
+}
+
 // Simulate a second commit arriving while the writer has the first batch.
 // A failed flush must remain terminal through Close, even without sync waits.
 TEST(Txn, FailedWriterNeverSkipsABatch) {

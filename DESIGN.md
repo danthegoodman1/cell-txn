@@ -96,7 +96,7 @@ Semantics:
    - index entries are derived from the old and merged images.
 
    A failed CHECK, an overflowing delta, a delta on a non-integer value, or a merged row over the store's size limit returns `kConstraint` naming the commit it saw. Nothing is installed until every row passes.
-4. **Runs `on_install(commitTs)`,** so a recorder logs the commit before anything can persist it.
+4. **Prepares storage.** The commit reserves row nodes, buckets, retirement and queue capacity before handing images to the writer. Interrupted preparation may leave a linked key with an empty head, invisible to every snapshot. The optimizer pins a snapshot while counting visible entries. The recorder runs before the writer can consume the batch.
 5. **Enqueues** the base-table writes for the store's writer, in commit order.
 6. **Installs** each row's and entry's new version at the head of its chain, trims the chain (see GC), and sets bucket timestamps for inserts, deletes and entry changes.
 7. **Publishes** `lastCommitTs = commitTs` with a release store, then releases the lock.

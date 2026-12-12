@@ -566,7 +566,8 @@ void Txn::EndSnapshot() {
 
 bool Txn::Changed(int tbl, std::string_view pk) const {
   RowNode *n = table(tbl)->rows.Get(pk, nullptr);
-  return n != nullptr && n->val.head.load(std::memory_order_acquire)->ts > read_ts_;
+  Version *v = n ? n->val.head.load(std::memory_order_acquire) : nullptr;
+  return v && v->ts > read_ts_;
 }
 
 Status Txn::Refresh() {

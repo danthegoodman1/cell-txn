@@ -91,6 +91,8 @@ struct Version {
   static void FreeChain(Version *v);
 };
 
+// A linked key with a null head is a reservation, invisible to every
+// snapshot until a commit installs its first version.
 // Chain is a row's version list, newest first. A commit trims the chain
 // once the installs since its last trim reach the versions that trim kept,
 // so the walk to the GC horizon costs O(1) hops per install, amortized, and
@@ -369,7 +371,7 @@ class DB {
   }
   void Invariant(bool ok, const std::string &what) const;
   void Wait(std::condition_variable &cv, const std::function<bool()> &cond);
-  void Enqueue(Commit c);
+  void Enqueue(Commit c, size_t max_tails, const std::function<void(uint64_t)> &record);
   // Retire disposes of the chains a commit at ts trimmed: kept with
   // keep_trimmed, held until durable when a store may still be writing
   // them, and freed otherwise.

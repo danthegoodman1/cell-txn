@@ -340,11 +340,15 @@ uint64_t DB::ApproxRows(int tbl) const {
 uint64_t DB::CountRange(int tbl, int idx, std::string_view lo, std::string_view hi, uint64_t cap) const {
   Table *t = table(tbl);
   if (idx >= 0) t = t->indexes()[idx]->tbl;
+  // An estimate can run without a statement transaction. Pin a snapshot
+  // while following heads that a concurrent commit may replace and trim.
+  uint64_t snapshot = readers_->Begin(last_);
   // Deleted keys keep their nodes; bound the walk over them too.
   uint64_t n = 0, steps = 0;
   for (auto *x = t->rows.Seek(lo, nullptr, nullptr); x != nullptr && (hi.empty() || x->key() < hi) && n < cap && steps < 4 * cap;
        x = x->Next(), steps++)
-    if (!x->val.head.load(std::memory_order_acquire)->tombstone) n++;
+    if (Version *v = Visible(x, snapshot); v && !v->tombstone) n++;
+  readers_->End(snapshot);
   return n;
 }
 
@@ -407,7 +411,7 @@ Status DB::CheckInvariants() {
       if (!t->rows.Check() || !t->buckets.Check()) return Broken("table " + t->schema.name + ": skiplist out of order");
       for (RowNode *n = t->rows.First(); n != nullptr; n = n->Next()) {
         Version *v = n->val.head.load();
-        if (v == nullptr) return Broken("table " + t->schema.name + " row " + Hex(n->key()) + " has no versions");
+        if (!v) continue;  // a reserved key left by interrupted preparation
         if (v->ts > last)
           return Broken("table " + t->schema.name + " row " + Hex(n->key()) + " has version " + std::to_string(v->ts) +
                         " past last commit " + std::to_string(last));
@@ -470,10 +474,23 @@ void DB::Wait(std::condition_variable &cv, const std::function<bool()> &cond) {
   cv.wait(g, cond);
 }
 
-void DB::Enqueue(Commit c) {
+void DB::Enqueue(Commit c, size_t max_tails, const std::function<void(uint64_t)> &record) {
   {
-    std::lock_guard g(dur_->mu);
-    dur_->queue.push_back(std::move(c));
+    auto &d = *dur_;
+    std::lock_guard g(d.mu);
+    // This is the only producer. Flush can only reduce the number of
+    // retired chains, without reducing capacity, before Retire runs.
+    size_t need = d.limbo.size() + max_tails;
+    if (need > d.limbo.capacity()) d.limbo.reserve(2 * need);
+    d.queue.push_back(std::move(c));
+    if (record) {
+      try {
+        record(d.queue.back().ts);
+      } catch (...) {
+        d.queue.pop_back();
+        throw;
+      }
+    }
   }
   dur_->work.notify_one();
 }
@@ -547,10 +564,9 @@ Status DB::Flush() {
     d.durable = flushed;
     if (bugAckJoined && !d.queue.empty()) d.durable = d.queue.back().ts;
     // A chain trimmed by the commit at ts holds versions older than ts.
-    while (!d.limbo.empty() && d.limbo.front().first <= flushed + 1) {
-      freed.push_back(d.limbo.front().second);
-      d.limbo.pop_front();
-    }
+    size_t i = 0;
+    while (i < d.limbo.size() && d.limbo[i].first <= flushed + 1) freed.push_back(d.limbo[i++].second);
+    d.limbo.erase(d.limbo.begin(), d.limbo.begin() + i);
   }
   d.durable_cond.notify_all();
   for (Version *v : freed) Version::FreeChain(v);

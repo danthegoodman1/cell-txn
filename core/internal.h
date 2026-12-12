@@ -102,7 +102,7 @@ struct DB::Durability {
   uint64_t durable = 0;  // every commit at or below is synced
   // limbo holds chains trimmed by the commit at the paired ts, freed once
   // the writer has persisted every version in them.
-  std::deque<std::pair<uint64_t, Version *>> limbo;
+  std::vector<std::pair<uint64_t, Version *>> limbo;
 };
 
 }  // namespace celltnx
