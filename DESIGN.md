@@ -150,7 +150,7 @@ Phantom tracking groups keys into buckets by the encoding of their leading numer
 
 Each connection has one core transaction, which takes its snapshot at its first statement or at `START TRANSACTION WITH CONSISTENT SNAPSHOT`, whatever `transaction_isolation` says. A finished transaction's allocations carry over to the connection's next one.
 
-A statement sees the transaction's writes as they stood when it began. Each statement starts at a savepoint, and a failed statement rolls back to it; named savepoints work the same way.
+A statement sees the transaction's writes as they stood when it began. A duplicate-key lookup uses the current owner, including earlier writes in the same statement. Failed statements and named savepoints roll back writes while retaining reads. Compound row updates use a nested savepoint so IGNORE can skip a failed key move without deleting the source. Moves track the full copied image.
 
 A primary-key lookup reads one row. Every other read materializes the rows of its key range and records the range's buckets, so a later insert or delete inside the range conflicts. `records_in_range` counts committed keys in the range, up to 1,000, for the optimizer.
 

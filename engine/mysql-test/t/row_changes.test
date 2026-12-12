@@ -1,0 +1,44 @@
+CREATE TABLE moves(id INT AUTO_INCREMENT PRIMARY KEY, v INT UNIQUE) ENGINE=CELLTNX;
+INSERT INTO moves VALUES(1,10),(2,20);
+UPDATE IGNORE moves SET id=2 WHERE id=1;
+SELECT * FROM moves ORDER BY id;
+BEGIN;
+SAVEPOINT before_move;
+UPDATE IGNORE moves SET id=id+1 ORDER BY id ASC;
+SELECT * FROM moves ORDER BY id;
+ROLLBACK TO before_move;
+COMMIT;
+SELECT * FROM moves ORDER BY id;
+connect (other, localhost, root,,);
+connection default;
+BEGIN;
+UPDATE moves SET id=4 WHERE id=1;
+connection other;
+UPDATE moves SET v=123 WHERE id=1;
+disconnect other;
+connection default;
+--error ER_LOCK_DEADLOCK
+COMMIT;
+SELECT * FROM moves ORDER BY id;
+UPDATE moves SET id=50 WHERE id=1;
+INSERT INTO moves(v) VALUES(30);
+SELECT * FROM moves ORDER BY id;
+
+CREATE TABLE hits(id INT PRIMARY KEY, v INT NOT NULL, alias_id INT UNIQUE) ENGINE=CELLTNX;
+INSERT INTO hits VALUES(1,10,7),(1,11,8) ON DUPLICATE KEY UPDATE v=v+1;
+INSERT INTO hits VALUES(2,0,8);
+INSERT INTO hits VALUES(2,10,9),(2,11,10) ON DUPLICATE KEY UPDATE v=v*2+1;
+INSERT INTO hits VALUES(3,10,9),(4,11,9) ON DUPLICATE KEY UPDATE v=v*2;
+SELECT * FROM hits ORDER BY id;
+INSERT INTO hits SELECT id+10,v,alias_id+10 FROM hits;
+SELECT * FROM hits ORDER BY id;
+
+CREATE TABLE touched(id INT PRIMARY KEY, v INT, updated DATETIME(6) DEFAULT CURRENT_TIMESTAMP(6)
+  ON UPDATE CURRENT_TIMESTAMP(6)) ENGINE=CELLTNX;
+INSERT INTO touched VALUES(1,1,'2001-01-01');
+INSERT INTO touched(id,v) VALUES(1,2) ON DUPLICATE KEY UPDATE v=2;
+SELECT v,updated>'2001-01-01' FROM touched;
+--source include/restart_mysqld.inc
+RENAME TABLE hits TO after_restart;
+SELECT id,v FROM after_restart FORCE INDEX(alias_id) WHERE alias_id=9;
+DROP TABLE after_restart,touched,moves;
