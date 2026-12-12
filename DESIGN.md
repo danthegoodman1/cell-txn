@@ -150,7 +150,7 @@ Phantom tracking groups keys into buckets by the encoding of their leading numer
 
 Each connection has one core transaction, which takes its snapshot at its first statement or at `START TRANSACTION WITH CONSISTENT SNAPSHOT`, whatever `transaction_isolation` says. A finished transaction's allocations carry over to the connection's next one.
 
-A statement sees the transaction's writes as they stood when it began. A duplicate-key lookup uses the current owner, including earlier writes in the same statement. Failed statements and named savepoints roll back writes while retaining reads. Compound row updates use a nested savepoint so IGNORE can skip a failed key move without deleting the source. Moves track the full copied image.
+A statement sees the transaction's writes as they stood when it began. A duplicate-key lookup uses the current owner, including earlier writes in the same statement. Failed statements and named savepoints within an active engine transaction roll back writes while retaining reads. If a savepoint predates the first use of CELLTNX, MySQL instead rolls back the entire engine transaction. To retain the snapshot across such a rollback, use `START TRANSACTION WITH CONSISTENT SNAPSHOT` before setting the savepoint. Compound row updates use a nested savepoint so IGNORE can skip a failed key move without deleting the source. Moves track the full copied image.
 
 A primary-key lookup reads one row. Every other read materializes the rows of its key range and records the range's buckets, so a later insert or delete inside the range conflicts. `records_in_range` counts committed keys in the range, up to 1,000, for the optimizer.
 
@@ -162,7 +162,7 @@ A statement reads the columns in `read_set` and `write_set`. Assigned columns co
 
 In `cell+delta` mode an assignment `c = c + k`, `c = k + c` or `c = c - k`, in an UPDATE or an `ON DUPLICATE KEY UPDATE` clause, becomes a delta when all of these hold:
 
-- `c` is an integer column;
+- `c` is an integer column other than YEAR and the session uses strict mode;
 - `k` is an integer literal or parameter;
 - `c` appears nowhere else in the statement: an UPDATE's WHERE and ORDER BY, other assignments, or subqueries;
 - `c` belongs to no index and no untranslatable CHECK.
@@ -171,7 +171,9 @@ In `cell+delta` mode an assignment `c = c + k`, `c = k + c` or `c = c - k`, in a
 
 A failed statement may have decided its error from a delta's untracked base value, for example an out-of-range sum. Rolling back such a statement records a read of each delta column it touched, so the error rests on validated data.
 
-CHECK constraints are translated into core predicates on first use: comparisons, arithmetic, AND, OR, NOT, IS NULL, constants and columns. The core rechecks them against each merged row at commit. A CHECK outside that subset makes its columns final: they take no deltas, and MySQL's statement-time check is all they get.
+The merged value must fit the actual SQL column. NULL inputs, differences outside signed 64-bit range and repeated assignments to a pending delta use tracked values. A discarded delta also leaves a read on rollback.
+
+On first use the engine translates exact single-column integer comparisons, AND, OR, NOT and NULL tests. The core rechecks them against each merged row at commit. A CHECK outside that subset makes its columns final: they take no deltas, and MySQL's statement-time check is all they get.
 
 ### SELECT … FOR UPDATE
 

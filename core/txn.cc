@@ -470,6 +470,11 @@ Status Txn::Set(int tbl, std::string_view pk, ColMask cols, Row vals) {
   });
 }
 
+bool Txn::HasDelta(int tbl, std::string_view pk, int col) const {
+  Write *w = Pending({tbl, pk});
+  return w && (w->delta & Col(col));
+}
+
 Status Txn::Add(int tbl, std::string_view pk, int col, int64_t delta) {
   CheckCols(tbl, Col(col));
   Table *tb = table(tbl);
@@ -536,7 +541,14 @@ void Txn::RollbackTo(int sp) {
   while (int(undo_.size()) > sp) {
     Undo u = undo_.back();
     undo_.pop_back();
-    writes_[u.i].w = u.prev;
+    WSlot &s = writes_[u.i];
+    // A rolled-back SQL increment may still have reported success based
+    // on the discarded intermediate value. Keep that read, like Set.
+    if (s.w && s.w->delta) {
+      ColMask lost = s.w->delta & ~(u.prev ? u.prev->delta : 0);
+      if (lost) Record(s.k, s.n, lost);
+    }
+    s.w = u.prev;
   }
 }
 

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <chrono>
+#include <limits>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -320,16 +321,11 @@ static int ColumnOf(Item *it, TABLE *t, const TableInfo &info) {
   return Numeric(info.cols[col]) ? col : -1;
 }
 
-static bool NumericConst(Item *it) {
-  if (!it->const_item()) return false;
-  Item_result r = it->result_type();
-  return r == INT_RESULT || r == REAL_RESULT || r == DECIMAL_RESULT;
-}
-
-static long double ConstValue(Item *it) {
-  if (it->result_type() == INT_RESULT)
-    return it->unsigned_flag ? (long double)(ulonglong)it->val_int() : (long double)it->val_int();
-  return it->val_real();
+// Translate only comparisons we can represent exactly. In particular,
+// val_real() rounds DECIMAL constants before the merged-row check.
+static bool ExactComparison(const ColSpec &col, Item *constant) {
+  return std::numeric_limits<long double>::digits >= 64 && col.kind != ColKind::kFloat &&
+         constant->type() == Item::INT_ITEM;
 }
 
 static Item_func::Functype Flip(Item_func::Functype f) {
@@ -362,11 +358,11 @@ static bool Translate(Item *it, TABLE *t, const TableInfo &info, Pred *out, ColM
         col = ColumnOf(a, t, info);
         op = Flip(op);
       }
-      if (col < 0 || !NumericConst(b)) return false;
+      if (col < 0 || !ExactComparison(info.cols[col], b)) return false;
       out->op = Pred::kCmp;
       out->cmp = op;
       out->col = col;
-      out->num = ConstValue(b);
+      out->num = b->unsigned_flag ? (long double)(ulonglong)b->val_int() : (long double)b->val_int();
       *cols |= Col(col);
       return true;
     }
@@ -838,7 +834,19 @@ int ha_celltnx::Load(const Rec &rec, uchar *buf) {
   memcpy(buf, table->s->default_values, table->s->null_bytes);
   for (size_t i = 0; i < info_->cols.size(); i++) WriteField(table->field[i], info_->cols[i], rec.row[i], buf, table);
   cur_pk_ = rec.pk;
-  if (delta_ != 0) GetTrx(ha_thd())->promote.push_back({info_->id, cur_pk_, delta_});
+  if (delta_ != 0) {
+    // NULL + k can be skipped by MySQL without a call to update_row.
+    // Its row count and result still depend on the old NULL.
+    ColMask nulls = 0;
+    EachCol(delta_, [&](int c) { if (rec.row[c].null()) nulls |= Col(c); });
+    if (nulls) {
+      std::vector<Value> ignored;
+      bool found;
+      Status st = txn()->CurrentRow(info_->id, cur_pk_, nulls, &ignored, &found);
+      if (!st.ok()) return Fail(st, "track NULL");
+    }
+    GetTrx(ha_thd())->promote.push_back({info_->id, cur_pk_, delta_});
+  }
   return 0;
 }
 
@@ -871,9 +879,11 @@ void ha_celltnx::Prepare() {
   }
   // The explicit assignment list omits ON UPDATE fields. Triggers can
   // change any value, so preserve their complete output.
-  for (size_t c = 0; c < info_->cols.size(); c++)
-    if (table->field[c]->has_update_default_datetime_value_expression()) assigned_ |= Col(int(c));
-  if (table->triggers) assigned_ = info_->all;
+  if (write) {
+    for (size_t c = 0; c < info_->cols.size(); c++)
+      if (table->field[c]->has_update_default_datetime_value_expression()) assigned_ |= Col(int(c));
+    if (table->triggers) assigned_ = info_->all;
+  }
   bool moves_key = false;
   if (info_->pk >= 0)
     for (int c : info_->keys[info_->pk].cols) moves_key |= (assigned_ & Col(c)) != 0;
@@ -887,11 +897,13 @@ void ha_celltnx::Prepare() {
   // MySQL skips an update whose new row equals the old one, comparing the
   // assigned columns' old values, so those count as read.
   track_ = (read | assigned_) & ~delta_;
+  if (assigned_ & info_->final) track_ |= info_->final;
 }
 
 bool ha_celltnx::IsDelta(int col, Item *val) const {
   ColKind kind = info_->cols[col].kind;
   if (kind != ColKind::kInt && kind != ColKind::kUint) return false;
+  if (table->field[col]->real_type() == MYSQL_TYPE_YEAR) return false;
   val = val->real_item();
   if (val->type() != Item::FUNC_ITEM) return false;
   auto *f = down_cast<Item_func *>(val);
@@ -902,7 +914,7 @@ bool ha_celltnx::IsDelta(int col, Item *val) const {
   };
   auto is_const = [](Item *a) {
     a = a->real_item();
-    return a->result_type() == INT_RESULT && (a->const_item() || a->type() == Item::PARAM_ITEM);
+    return a->result_type() == INT_RESULT && (a->type() == Item::INT_ITEM || a->type() == Item::PARAM_ITEM);
   };
   Item *a = f->arguments()[0], *b = f->arguments()[1];
   switch (f->functype()) {
@@ -921,7 +933,7 @@ bool ha_celltnx::IsDelta(int col, Item *val) const {
 // statement shape it does not recognize, gets plain reads and writes.
 ColMask ha_celltnx::ClassifyDeltas(THD *thd) {
   LEX *lex = thd->lex;
-  if (lex->is_ignore() || table->triggers != nullptr || table->vfield != nullptr) return 0;
+  if (!thd->is_strict_mode() || lex->is_ignore() || table->triggers != nullptr || table->vfield != nullptr) return 0;
   // The assignments, and the other expressions that read this table's
   // stored row: an UPDATE's WHERE and ORDER BY. An INSERT's values describe
   // the new row, and a SELECT feeding it reads through another handler.
@@ -975,13 +987,28 @@ void ha_celltnx::InstallChecks() {
   if (info_->checks_done) return;
   info_->checks_done = true;
   std::vector<Check> checks;
+  // The executor range-checks each statement against its snapshot. A
+  // second valid increment can move the merged value outside that type.
+  for (int i = 0; i < int(info_->cols.size()); i++) {
+    ColKind kind = info_->cols[i].kind;
+    if ((kind != ColKind::kInt && kind != ColKind::kUint) ||
+        table->field[i]->real_type() == MYSQL_TYPE_YEAR || (info_->indexed & Col(i))) continue;
+    unsigned bits = table->field[i]->pack_length() * 8;
+    if (bits >= 64) continue;  // AddValue enforces the 64-bit bounds
+    checks.push_back(Check{"txn: integer overflow", Col(i), [i, bits](Row r) {
+      if (r[i].null()) return true;
+      if (r[i].type == Type::kUint) return r[i].u < (uint64_t(1) << bits);
+      int64_t limit = int64_t(1) << (bits - 1);
+      return r[i].i >= -limit && r[i].i < limit;
+    }});
+  }
   if (table->table_check_constraint_list != nullptr) {
     for (Sql_table_check_constraint &cc : *table->table_check_constraint_list) {
       if (!cc.is_enforced() || cc.value_generator() == nullptr) continue;
       Item *expr = cc.value_generator()->expr_item;
       auto pred = std::make_shared<Pred>();
       ColMask cols = 0;
-      if (Translate(expr, table, *info_, pred.get(), &cols))
+      if (Translate(expr, table, *info_, pred.get(), &cols) && std::has_single_bit(cols))
         checks.push_back(Check{std::string(cc.name().str, cc.name().length), cols,
                                [pred](Row r) { return Eval(*pred, r) != kFalse; }});
       else
@@ -1182,12 +1209,22 @@ int ha_celltnx::update_row(const uchar *old_data, uchar *new_data) {
         if (!st.ok()) return;
         Value o = ReadField(table->field[c], info_->cols[c], old_data, table, &scratch);
         const Value &n = vals_[c];
-        if (o.null() || n.null()) {
-          st = txn()->Set(info_->id, pk_old, Col(c), vals_);
-          return;
+        bool fallback = o.null() || n.null() || txn()->HasDelta(info_->id, pk_old, c);
+        int64_t d = 0;
+        if (!fallback) {
+          bool uns = info_->cols[c].kind == ColKind::kUint;
+          d = int64_t(uns ? n.u - o.u : uint64_t(n.i) - uint64_t(o.i));
+          // A valid assignment can span more than a signed 64-bit delta.
+          fallback = (d < 0) != (uns ? n.u < o.u : n.i < o.i);
         }
-        int64_t d = info_->cols[c].kind == ColKind::kUint ? int64_t(n.u - o.u) : int64_t(uint64_t(n.i) - uint64_t(o.i));
-        if (d != 0) st = txn()->Add(info_->id, pk_old, c, d);
+        if (fallback) {
+          std::vector<Value> ignored;
+          bool found;
+          st = txn()->CurrentRow(info_->id, pk_old, Col(c), &ignored, &found);
+          if (st.ok()) st = txn()->Set(info_->id, pk_old, Col(c), vals_);
+        } else if (d != 0) {
+          st = txn()->Add(info_->id, pk_old, c, d);
+        }
       });
     }
     if (!st.ok()) return Fail(st, "update");

@@ -451,6 +451,8 @@ class Txn {
   // mode it records only a read of Exists, so concurrent Adds commute; in
   // the other modes, and on indexed columns, it also reads the column.
   Status Add(int tbl, std::string_view pk, int col, int64_t delta);
+  // True if a later assignment would obscure an intermediate delta.
+  bool HasDelta(int tbl, std::string_view pk, int col) const;
   // Insert creates a row, recording a read of Exists so a concurrent
   // insert of the same key conflicts.
   Status Insert(int tbl, std::string_view pk, Row row);
