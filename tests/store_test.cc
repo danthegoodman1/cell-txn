@@ -43,12 +43,116 @@ TEST(LionturtleStore, RowEncoding) {
                             Value::Str(""),   Value::Str(big), Value::Str(std::string_view("a\0b", 3))};
   std::string b;
   lionturtle::EncodeRow(row, &b);
+  EXPECT_EQ(b.size(), EncodedSize(row));
   std::vector<Value> got;
   ASSERT_TRUE(lionturtle::DecodeRow(b, &got));
   ASSERT_EQ(got.size(), row.size());
   for (size_t i = 0; i < row.size(); i++) EXPECT_TRUE(got[i] == row[i]) << i;
   for (size_t n = 0; n < b.size(); n++) EXPECT_FALSE(lionturtle::DecodeRow(std::string_view(b).substr(0, n), &got)) << n;
   EXPECT_FALSE(lionturtle::DecodeRow(b + "x", &got));
+}
+
+TEST(LionturtleStore, PhysicalLimits) {
+  std::string dir = TempDir("limits");
+  {
+    std::unique_ptr<Store> st;
+    MUST(Store::Open(dir, &st));
+    DB db(Options{.store = st.get()}, {Schema{.name = "t", .cols = {"v"}}});
+    st->Bind(0, 1);
+    auto tx = db.Begin();
+    std::string k(65526, 'k');
+    std::vector<Value> row = {Value::Int(42)};
+    EXPECT_EQ(tx->Insert(0, k + "x", row).code(), Code::kTooLarge);
+    MUST(tx->Insert(0, k, row));
+    for (int n : {0, 127, 128, 16383, 16384, 2097151, 2097152, (16 << 20) - 6, (16 << 20) - 5}) {
+      std::string payload(n, 'v'), encoded;
+      row[0] = Value::Str(payload);
+      lionturtle::EncodeRow(row, &encoded);
+      ASSERT_EQ(EncodedSize(row), encoded.size());
+      if (n == (16 << 20) - 6) MUST(tx->Insert(0, "max", row));
+      if (n == (16 << 20) - 5) {
+        EXPECT_EQ(tx->Insert(0, "over", row).code(), Code::kTooLarge);
+      }
+    }
+    MUST(tx->Install());
+    db.Close();
+    MUST(db.RunWriter());  // healthy close drains
+    EXPECT_EQ(db.DurableTs(), 1u);
+    int count = 0;
+    MUST(st->Load(1, [&](std::string_view key, Row r) {
+      EXPECT_TRUE(key == k || key == "max");
+      if (key == "max") {
+        EXPECT_EQ(EncodedSize(r), 16u << 20);
+      }
+      count++;
+    }));
+    EXPECT_EQ(count, 2);
+  }
+  std::filesystem::remove_all(dir);
+}
+
+// A writer can have a dependent transaction queued by the time the
+// store reports an error. Closing the store may sync a failed batch,
+// but it must never let the dependent transaction cross a missing one.
+TEST(LionturtleStore, ReopenAfterFailedBatch) {
+  for (bool async : {false, true}) {
+    for (bool fail_sync : {false, true}) {
+      struct Fault : celltnx::Store {
+        std::unique_ptr<lionturtle::Store> disk;
+        std::function<void()> during;
+        bool fail_sync;
+        Status Write(std::span<const Commit> batch) override {
+          if (during) {
+            during();
+            if (!fail_sync) return Code::kIo;
+          }
+          return disk->Write(batch);
+        }
+        Status Sync() override {
+          if (during && fail_sync) return Code::kIo;
+          return disk->Sync();
+        }
+      };
+      std::string dir = TempDir("prefix");
+      {
+        Fault store;
+        store.fail_sync = fail_sync;
+        MUST(Store::Open(dir, &store.disk));
+        store.disk->Bind(0, 1);
+        DB db(Options{.store = &store, .no_sync = async}, {Schema{.name = "markers", .cols = {"v"}}});
+        auto first = db.Begin();
+        MUST(first->Insert(0, "a", std::vector{Value::Int(1)}));
+        MUST(first->Install());
+        MUST(db.Flush());
+        auto second = db.Begin();
+        MUST(second->Insert(0, "b", std::vector{Value::Int(2)}));
+        MUST(second->Install());
+        store.during = [&] {
+          auto dependent = db.Begin();
+          std::vector<Value> row;
+          bool found;
+          MUST(dependent->Get(0, "b", Col(0), &row, &found));
+          ASSERT_TRUE(found);
+          MUST(dependent->Insert(0, "c", row));
+          MUST(dependent->Install());
+        };
+        EXPECT_EQ(db.RunWriter().code(), Code::kIo);
+        EXPECT_EQ(db.LastCommitTs(), 3u);
+        EXPECT_EQ(db.DurableTs(), 1u);
+        db.Close();
+        EXPECT_EQ(db.Flush().code(), Code::kClosed);
+      }
+      {
+        std::unique_ptr<Store> disk;
+        MUST(Store::Open(dir, &disk));
+        std::vector<std::string> keys;
+        MUST(disk->Load(1, [&](std::string_view key, Row) { keys.emplace_back(key); }));
+        EXPECT_EQ(keys, (fail_sync ? std::vector<std::string>{"a", "b"} : std::vector<std::string>{"a"}));
+        EXPECT_EQ(disk->Last(), keys.size());
+      }
+      std::filesystem::remove_all(dir);
+    }
+  }
 }
 
 // Rows written through a DB survive reopening under their durable table

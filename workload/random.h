@@ -27,6 +27,7 @@ class Random : public Workload {
   uint64_t Keys = 0;        // keys per table
   bool Check = false;
   bool Index0 = false;   // non-unique index on table 0 column 0
+  bool Composite = false;  // include column 0 in the unique claim
   bool Unique1 = false;  // unique index on table 0 column 1
   int MaxOps = 0;
   std::array<int, kOps> Weights{};
@@ -44,6 +45,6 @@ class Random : public Workload {
 };
 
 // NewRandom draws a configuration from r.
-std::unique_ptr<Workload> NewRandom(Rand &r);
+std::unique_ptr<Random> NewRandom(Rand &r);
 
 }  // namespace celltnx::workload

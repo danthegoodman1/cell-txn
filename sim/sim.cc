@@ -196,9 +196,11 @@ std::pair<Params, std::unique_ptr<workload::Workload>> Draw(uint64_t seed, Rand 
     p.workload = kWorkloads[r.IntN(4)];
   }
   std::unique_ptr<workload::Workload> w;
-  if (p.workload == "random")
-    w = workload::NewRandom(r);
-  else if (p.workload == "users")
+  if (p.workload == "random") {
+    auto random = workload::NewRandom(r);
+    if (random->Unique1 && (seed & 4)) random->Composite = true;
+    w = std::move(random);
+  } else if (p.workload == "users")
     w = workload::NewUsersFrom(r);
   else if (p.workload == "tpcc")
     w = workload::NewTPCCFrom(r);

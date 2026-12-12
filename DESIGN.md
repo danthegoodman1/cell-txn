@@ -30,7 +30,7 @@ The target workload is TPC-C NewOrder and Payment with few warehouses. Their hot
 - **CHECK constraints.** Each `Check` names the columns it references and a predicate over the row.
 - **Buckets.** `BucketOf(key)` takes a table's first `bucket_prefix` key bytes (8 by default), zero-padded, and clears the low `bucket_bits` bits. It is monotone, so a key range maps to a contiguous range of buckets.
   - Each bucket records the timestamp of the latest insert or delete in its range, in a per-table ordered map that only the committer writes.
-  - A scan records the buckets its range overlaps. Validation requires each bucket's timestamp to be at or below the transaction's `readTs`. A value read at scan time would miss inserts committed between `readTs` and the scan, because the scan reads the older snapshot.
+  - A scan records the buckets the consumed portion of its range overlaps. Validation requires each bucket's timestamp to be at or below the transaction's `readTs`. A value read at scan time would miss inserts committed between `readTs` and the scan, because the scan reads the older snapshot.
   - Index key spaces have their own buckets, and deriving an index entry counts as an insert or delete there.
 - **Counters.** Auto-increment values and hidden keys come from per-table atomic counters outside transactions, as in InnoDB's interleaved mode. Aborted transactions leave gaps.
 - **Catalog.** `CreateTable`, `CreateIndex`, `DropIndex`, `SetChecks` and `DropTable` run outside transactions, under the commit lock. `CreateIndex` builds the index from the latest rows and fails on a duplicate. The table list is replaced copy-on-write, so readers never take the commit lock.
@@ -67,7 +67,7 @@ Semantics:
 - **Snapshot.** Reads see the snapshot at `readTs`, overlaid with the transaction's own writes. While a statement is open, reads see those writes as they stood when it began, so an `INSERT … SELECT` never reads its own output.
 - **Existence.** `Set`, `Add`, `Insert` and `Delete` each record a read of `kExists` on their row. A concurrent insert or delete of that row therefore fails validation, and merge always applies updates to a live row. `Set`, `Add` and `Delete` return `kNotFound` when the row is missing from the transaction's view, and `Insert` returns `kDuplicateKey` when it is present.
 - **Missing rows.** Reading a missing row records an absent-key read, a read of `kExists` on that key. Validation looks the key up, so only a commit of that exact key conflicts.
-- **Unique indexes.** Every insert, and every write that sets a unique-indexed column, checks the transaction's view of the index. It records a read of the claimed entry, present or absent, so a concurrent claim of the same key conflicts. A duplicate names the index and the row that holds the key.
+- **Unique indexes.** Every insert, and every write that sets a unique-indexed column, checks the transaction's view of the index. It records a read of the claimed entry, present or absent, so a concurrent claim of the same key conflicts. A duplicate names the index and the row that holds the key. A partial claim also tracks the components taken from the snapshot, including NULLs. The same read slot tracks the latest local claimant. A lookup checks at most that slot and the snapshot owner against their current row images. Savepoint undo restores the prior claimant. Commit verifies final ownership after collecting releases. Recovery rejects duplicate index entries.
 - **Deltas.** In `cell+delta` mode, `Add` records only its `kExists` read. In `row` and `cell` modes it also reads its column, which makes it equivalent to `Get` plus `Set`. Indexed columns never commute: `Add` on one reads it, so the new index key is known.
 - **Reading a delta'd column** records a read of that column, so the delta no longer commutes.
 - **Superseded deltas.** A `Set` of a column with a pending delta, or a `Delete` of a row with pending deltas, records a read of those columns. Statements that checked the delta's intermediate value then rest on a validated base.
@@ -96,7 +96,7 @@ Semantics:
    - index entries are derived from the old and merged images.
 
    A failed CHECK, an overflowing delta, a delta on a non-integer value, or a merged row over the store's size limit returns `kConstraint` naming the commit it saw. Nothing is installed until every row passes.
-4. **Runs `on_install(commitTs)`,** so a recorder logs the commit before anything can persist it.
+4. **Prepares storage.** The commit reserves row nodes, buckets, retirement and queue capacity before handing images to the writer. Interrupted preparation may leave a linked key with an empty head, invisible to every snapshot. The optimizer pins a snapshot while counting visible entries. The recorder runs before the writer can consume the batch.
 5. **Enqueues** the base-table writes for the store's writer, in commit order.
 6. **Installs** each row's and entry's new version at the head of its chain, trims the chain (see GC), and sets bucket timestamps for inserts, deletes and entry changes.
 7. **Publishes** `lastCommitTs = commitTs` with a release store, then releases the lock.
@@ -113,7 +113,7 @@ With a synced store, `Commit` returns once the store has synced `commitTs`.
 - **Writer.** The host runs `DB::RunWriter` on a thread; the simulator runs it as a coroutine. Each flush takes every queued commit, writes the batch, syncs it, and advances `DurableTs` to the batch's newest commit. Commits arriving during a sync share the next one.
 - **Commit delay.** With `commit_delay` set, the writer first waits that long after finding work, trading latency for fewer syncs. The host supplies the wait, so the core keeps no clock.
 - **Group wait.** Clients acknowledged by one sync commit again just after the next sync has begun without them. Left alone, the commits split into two groups that alternate between syncs, each waiting through two. The `gather` hook lets the host wait, after each sync, until as many new commits as the sync carried have joined those already queued, which merges the groups. The engine caps that wait at `celltnx_group_wait_us` or the previous flush's duration, whichever is less, because the wait pays only while it is shorter than the sync it saves. A 4 KiB `fdatasync` takes milliseconds on a drive that empties a volatile cache on each sync and 18 µs on EC2 instance store, where the capped wait runs within 5% of no wait ([BENCHMARKS.md](BENCHMARKS.md#group-wait)). Clients with long transactions never return in time: after two waits in a row in which fewer than half of them did, the writer skips waiting for 64 flushes, then tries again.
-- **Errors.** A failed write or sync is permanent: the DB stops acknowledging, every later commit fails, and the process must restart and recover.
+- **Errors.** A write or sync failure permanently closes admission in both sync modes. Waiters fail and the writer discards the remaining queue on destruction. Only a healthy writer drains pending commits during shutdown. Recovery determines how much of the failed batch landed.
 - **Store contract.** A crash may lose a suffix of the commits written since the last sync, but never part of a commit or a commit before a surviving one.
 - **lionturtle.** Each flush writes every queued commit's row images, keyed by `0x01`, the table's durable ID (big-endian) and the primary key, plus the newest commit timestamp under `0x00`, as one atomic `lt_write`, then calls `lt_sync`. Flushes land in order, so a crash keeps a prefix of the commits. The store opens lionturtle with `preallocate_log`, which zero-fills each log segment ahead of its writes: on ext4 a sync that overwrites allocated space takes about half as long as one that grows the file. It also sets `checkpoint_distance` 8 and `cache_bytes` 64 MiB, and keeps lionturtle's default LZ4 compression of data blocks. `store/lionturtle/fetch.sh` pins lionturtle v0.5.3, and `store/lionturtle/check/` tests it against the engine's use: API edge cases, engine-shaped load, `kill -9` recovery and injected sync failures.
 - **Recovery.** `DB::Recover` restores the commit clock to the store's newest commit, along with any rows its loader passes. The engine passes none and restores each table with `DB::LoadRows` when the table is first opened. Both install each row's newest image as of that commit, rebuild index entries from the rows, and move the table's counters past its largest 8-byte key. Every transaction begins after recovery, so no earlier history is needed.
@@ -142,7 +142,7 @@ Each table becomes a core table, and each secondary index a core index. A table 
 
 Integer columns become core integers, `FLOAT` and `DOUBLE` become floats, and every other column becomes its byte image through the Field API: strings, `DECIMAL`, temporal types, `BLOB`, `TEXT` and `JSON`.
 
-Keys use the core's order-preserving encodings, one part per key column, each with a NULL tag. Integers and floats encode as numbers. Strings encode as their collation weights from `strnxfrm`, padded for PAD SPACE collations, so collation-equal strings get equal keys. `DECIMAL`, `DATETIME`, `TIMESTAMP` and `TIME` keys use their fixed-width binary images, which sort correctly as bytes. Keys are limited to 65,535 bytes and rows to 16 MiB. CREATE rejects prefix, full-text and spatial indexes, and tables over 63 columns.
+Keys use the core's order-preserving encodings, one part per key column, each with a NULL tag. Integers and floats encode as numbers. Strings encode as their collation weights from `strnxfrm`, padded for PAD SPACE collations, so collation-equal strings get equal keys. `DECIMAL`, `DATETIME`, `TIMESTAMP` and `TIME` keys use their fixed-width binary images, which sort correctly as bytes. Durable primary keys have 65,526 usable bytes after the nine-byte table prefix. Encoded rows including the column count and length varints are limited to 16 MiB. CREATE rejects prefix, full-text and spatial indexes, and tables over 63 columns.
 
 Phantom tracking groups keys into buckets by the encoding of their leading numeric parts, 9 bytes each, so a TPC-C range within one district claims only that district. A key that starts with any other type puts the whole table or index in one bucket.
 
@@ -150,9 +150,11 @@ Phantom tracking groups keys into buckets by the encoding of their leading numer
 
 Each connection has one core transaction, which takes its snapshot at its first statement or at `START TRANSACTION WITH CONSISTENT SNAPSHOT`, whatever `transaction_isolation` says. A finished transaction's allocations carry over to the connection's next one.
 
-A statement sees the transaction's writes as they stood when it began. Each statement starts at a savepoint, and a failed statement rolls back to it; named savepoints work the same way.
+A statement sees the transaction's writes as they stood when it began. A duplicate-key lookup uses the current owner, including earlier writes in the same statement. Failed statements and named savepoints within an active engine transaction roll back writes while retaining reads. If a savepoint predates the first use of CELLTNX, MySQL instead rolls back the entire engine transaction. To retain the snapshot across such a rollback, use `START TRANSACTION WITH CONSISTENT SNAPSHOT` before setting the savepoint. Compound row updates use a nested savepoint so IGNORE can skip a failed key move without deleting the source. Moves track the full copied image.
 
-A primary-key lookup reads one row. Every other read materializes the rows of its key range and records the range's buckets, so a later insert or delete inside the range conflicts. `records_in_range` counts committed keys in the range, up to 1,000, for the optimizer.
+A primary-key lookup reads one row. A range cursor sorts the transaction's statement-visible writes, then merges them with committed entries as MySQL asks for each row. Forward steps can follow the next link. Reverse steps seek the predecessor in the skiplist. The handler buffers one result row and the transaction retains its read dependencies.
+
+A cursor records one contiguous range of buckets, from the starting bound through the last key consumed. The first step therefore covers the gap before the first key, and an exhausted scan covers the remaining gap to its bound. Reversing direction can extend that interval. An insert into a covered bucket conflicts. A change beyond a LIMIT in a different bucket does not. Pending secondary keys also record the snapshot components used to sort or exclude them, so a later refresh validates those inputs. `records_in_range` counts committed keys in the range, up to 1,000, for the optimizer.
 
 A commit validates, merges and installs under the global commit lock, then waits until the store has synced it. A transaction that wrote nothing commits at its snapshot without the lock.
 
@@ -162,7 +164,7 @@ A statement reads the columns in `read_set` and `write_set`. Assigned columns co
 
 In `cell+delta` mode an assignment `c = c + k`, `c = k + c` or `c = c - k`, in an UPDATE or an `ON DUPLICATE KEY UPDATE` clause, becomes a delta when all of these hold:
 
-- `c` is an integer column;
+- `c` is an integer column other than YEAR and the session uses strict mode;
 - `k` is an integer literal or parameter;
 - `c` appears nowhere else in the statement: an UPDATE's WHERE and ORDER BY, other assignments, or subqueries;
 - `c` belongs to no index and no untranslatable CHECK.
@@ -171,7 +173,9 @@ In `cell+delta` mode an assignment `c = c + k`, `c = k + c` or `c = c - k`, in a
 
 A failed statement may have decided its error from a delta's untracked base value, for example an out-of-range sum. Rolling back such a statement records a read of each delta column it touched, so the error rests on validated data.
 
-CHECK constraints are translated into core predicates on first use: comparisons, arithmetic, AND, OR, NOT, IS NULL, constants and columns. The core rechecks them against each merged row at commit. A CHECK outside that subset makes its columns final: they take no deltas, and MySQL's statement-time check is all they get.
+The merged value must fit the actual SQL column. NULL inputs, differences outside signed 64-bit range and repeated assignments to a pending delta use tracked values. A discarded delta also leaves a read on rollback.
+
+On first use the engine translates exact single-column integer comparisons, AND, OR, NOT and NULL tests. The core rechecks them against each merged row at commit. A CHECK outside that subset makes its columns final: they take no deltas, and MySQL's statement-time check is all they get.
 
 ### SELECT … FOR UPDATE
 
@@ -285,7 +289,7 @@ A crash stops every coroutine, keeps the disk's synced commits plus a random pre
 
 **Reproduction and determinism.** A failure prints its seed and parameters, and `sim -seed N` replays it exactly. Each run hashes every operation's outcome and its step count into a trace. Sweeps rerun every tenth seed and fail on any mismatch, which catches nondeterminism. `sim -golden FILE` writes each seed's trace, steps, crash count, outcome and parameters, and `sim/golden.sh` compares them with a build of a git revision, HEAD by default, so a change meant to keep behavior identical, such as an optimization, can prove it.
 
-**Self-test.** The `simbugs` preset compiles in deliberate bugs (`core/bugs.h`), and the simulator must find each within 30,000 seeds (`sim -bug NAME`). Internal invariants are off for these runs, so the checker, the workload audit and the durability check must catch each one:
+**Self-test.** A self-test stops assigning new seeds after the first witness, finishes the seeds already assigned and reports the earliest failure. Golden comparisons and ordinary sweeps always visit all requested seeds. The `simbugs` preset compiles in deliberate bugs (`core/bugs.h`), and the simulator must find each within 30,000 seeds (`sim -bug NAME`). Internal invariants are off for these runs, so the checker, the workload audit and the durability check must catch each one:
 
 | Bug | Effect |
 | --- | --- |

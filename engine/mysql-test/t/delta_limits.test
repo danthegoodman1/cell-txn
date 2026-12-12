@@ -1,0 +1,98 @@
+# The executor checks snapshot values. Merge must check the SQL domain too.
+CREATE TABLE narrow (id INT PRIMARY KEY, n TINYINT NOT NULL, u TINYINT UNSIGNED NOT NULL) ENGINE=CELLTNX;
+INSERT INTO narrow VALUES (1,126,254);
+connect (other, localhost, root,,);
+connection default;
+BEGIN;
+UPDATE narrow SET n=n+1;
+connection other;
+UPDATE narrow SET n=n+1;
+connection default;
+--error ER_DATA_OUT_OF_RANGE
+COMMIT;
+UPDATE narrow SET n=n-1;
+BEGIN;
+UPDATE narrow SET u=u+1;
+connection other;
+UPDATE narrow SET u=u+1;
+connection default;
+--error ER_DATA_OUT_OF_RANGE
+COMMIT;
+UPDATE narrow SET u=u-1;
+SELECT * FROM narrow;
+
+# Clipping in permissive mode is a tracked assignment.
+SET sql_mode='';
+BEGIN;
+UPDATE narrow SET n=n+10;
+connection other;
+UPDATE narrow SET n=1;
+connection default;
+--error ER_LOCK_DEADLOCK
+COMMIT;
+SET sql_mode=DEFAULT;
+SELECT * FROM narrow;
+DROP TABLE narrow;
+
+# NULL arithmetic reads the source, even on an unchanged row.
+CREATE TABLE nullable (id INT PRIMARY KEY, n INT, m INT NOT NULL) ENGINE=CELLTNX;
+INSERT INTO nullable VALUES (1,NULL,0),(2,NULL,0);
+BEGIN;
+UPDATE nullable SET n=n+1,m=1 WHERE id=1;
+connection other;
+UPDATE nullable SET n=100 WHERE id=1;
+connection default;
+--error ER_LOCK_DEADLOCK
+COMMIT;
+BEGIN;
+UPDATE nullable SET n=n+1 WHERE id=2;
+UPDATE nullable SET m=1 WHERE id=1;
+connection other;
+UPDATE nullable SET n=100 WHERE id=2;
+connection default;
+--error ER_LOCK_DEADLOCK
+COMMIT;
+SELECT * FROM nullable ORDER BY id;
+DROP TABLE nullable;
+
+# The second transaction's read forces it before the first. The first
+# decrement would then fail, even though its net effect is zero.
+CREATE TABLE positive (id INT PRIMARY KEY, n INT NOT NULL CHECK(n>=0)) ENGINE=CELLTNX;
+INSERT INTO positive VALUES (1,1),(2,10);
+BEGIN;
+UPDATE positive SET n=n-1 WHERE id=1;
+UPDATE positive SET n=n+1 WHERE id=1;
+UPDATE positive SET n=20 WHERE id=2;
+connection other;
+BEGIN;
+SELECT n FROM positive WHERE id=2;
+UPDATE positive SET n=n-1 WHERE id=1;
+COMMIT;
+connection default;
+--error ER_LOCK_DEADLOCK
+COMMIT;
+UPDATE positive SET n=1 WHERE id=1;
+BEGIN;
+# Enlist CELLTNX before setting the savepoint, so MySQL calls savepoint_rollback.
+SELECT n FROM positive WHERE id=2;
+SAVEPOINT s;
+UPDATE positive SET n=n-1 WHERE id=1;
+ROLLBACK TO s;
+UPDATE positive SET n=20 WHERE id=2;
+connection other;
+BEGIN;
+SELECT n FROM positive WHERE id=2;
+UPDATE positive SET n=n-1 WHERE id=1;
+COMMIT;
+connection default;
+--error ER_LOCK_DEADLOCK
+COMMIT;
+SELECT * FROM positive ORDER BY id;
+DROP TABLE positive;
+
+CREATE TABLE wide (id INT PRIMARY KEY, u BIGINT UNSIGNED, a BIGINT CHECK(a < 1.00000000000000000001)) ENGINE=CELLTNX;
+INSERT INTO wide VALUES (1,0,1);
+UPDATE wide SET u=u+9223372036854775808;
+SELECT * FROM wide;
+DROP TABLE wide;
+disconnect other;

@@ -373,7 +373,7 @@ tpcc 41 row clients=6 trace=0x38188c6018656677 logs=151 last=147 now=50638 commi
 random 41 cell clients=6 trace=0x334bab91c97e8396 logs=151 last=60 now=3137 commits=141 rejected=9 aborts=0 conflicts=16 rowconf=15 bucketconf=1 failed=0 replay=ok
 users 41 cell clients=6 trace=0x7245944e3b786903 logs=151 last=128 now=2028 commits=150 rejected=0 aborts=0 conflicts=24 rowconf=24 bucketconf=0 failed=0 replay=ok
 tpcc 41 cell clients=6 trace=0xcb2808157d3e24e0 logs=151 last=143 now=31381 commits=150 rejected=0 aborts=0 conflicts=212 rowconf=212 bucketconf=0 failed=0 replay=ok
-random 41 cell+delta clients=6 trace=0x762ffc02d5cd2af8 logs=151 last=57 now=3210 commits=142 rejected=8 aborts=0 conflicts=9 rowconf=8 bucketconf=1 failed=0 replay=ok
+random 41 cell+delta clients=6 trace=0x619892bd7fa376da logs=151 last=58 now=3209 commits=142 rejected=8 aborts=0 conflicts=9 rowconf=8 bucketconf=1 failed=0 replay=ok
 users 41 cell+delta clients=6 trace=0x302fa208799faa0f logs=151 last=124 now=1636 commits=149 rejected=1 aborts=0 conflicts=13 rowconf=13 bucketconf=0 failed=0 replay=ok
 tpcc 41 cell+delta clients=6 trace=0x958414ee8884d15d logs=151 last=141 now=4391 commits=150 rejected=0 aborts=0 conflicts=60 rowconf=60 bucketconf=0 failed=0 replay=ok
 random 42 row clients=1 trace=0x3dbbe28ae0ecf04e logs=24 last=7 now=350 commits=23 rejected=0 aborts=2 conflicts=0 rowconf=0 bucketconf=0 failed=0 replay=ok

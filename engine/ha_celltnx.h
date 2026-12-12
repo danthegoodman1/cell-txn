@@ -73,8 +73,7 @@ class ha_celltnx : public handler {
                           ulonglong *nb_reserved_values) override;
 
  private:
-  // Scan state: an ascending list of rows from one range, and a position
-  // in it. Rows and keys stay valid until the transaction ends.
+  // A range holds its statement cursor and one reusable output row.
   int Scan(int idx, std::string_view lo, std::string_view hi, bool reverse);
   int Emit(uchar *buf, int not_found);
   int Step(uchar *buf, int dir);
@@ -93,10 +92,10 @@ class ha_celltnx : public handler {
   bool RangeBounds(uint keynr, const key_range *start, const key_range *end, std::string *lo, std::string *hi);
 
   std::shared_ptr<const TableInfo> info_;
-  std::vector<Rec> rows_;
-  long pos_ = -1;
+  std::optional<Txn::Cursor> cursor_;
+  Rec rec_;
+  bool reverse_ = false;
   std::string cur_pk_;    // the primary key of the row last returned
-  std::string pk_store_;  // the key behind a point read's Rec
   std::vector<Value> vals_;
   std::vector<std::string> strs_;
   std::vector<uchar> key_buf_;

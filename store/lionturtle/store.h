@@ -30,6 +30,8 @@ class Store : public celltnx::Store {
   Store(const Store &) = delete;
   Store &operator=(const Store &) = delete;
 
+  size_t MaxKeyBytes() const override { return 65535 - 9; }  // row tag and durable table ID
+  size_t MaxRowBytes() const override { return 16 << 20; }
   Status Write(std::span<const Commit> batch) override;
   Status Sync() override;
 

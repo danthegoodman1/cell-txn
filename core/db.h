@@ -91,6 +91,8 @@ struct Version {
   static void FreeChain(Version *v);
 };
 
+// A linked key with a null head is a reservation, invisible to every
+// snapshot until a commit installs its first version.
 // Chain is a row's version list, newest first. A commit trims the chain
 // once the installs since its last trim reach the versions that trim kept,
 // so the walk to the GC horizon costs O(1) hops per install, amortized, and
@@ -131,6 +133,9 @@ class Status;
 class Store {
  public:
   virtual ~Store() = default;
+  // Usable sizes after store-specific framing. Zero means unbounded.
+  virtual size_t MaxKeyBytes() const { return 0; }
+  virtual size_t MaxRowBytes() const { return 0; }
   virtual Status Write(std::span<const Commit> batch) = 0;
   virtual Status Sync() = 0;
 };
@@ -326,7 +331,10 @@ class DB {
   // blocks until the writer has commits to flush or the DB closes, and
   // reports whether to keep running. Flush writes and syncs every queued
   // commit; a failure is permanent. RunWriter flushes until the DB closes
-  // or a flush fails. Close stops the writer and fails pending waits.
+  // or a flush fails. Only one consumer may call Flush or RunWriter.
+  // Close stops admission and fails pending waits. A healthy writer
+  // drains its queue before returning. A failed writer never drains.
+  bool Stopped() const { return state_.load(std::memory_order_acquire) != State::kOpen; }
   uint64_t DurableTs();
   bool WaitWork();
   Status Flush();
@@ -363,12 +371,18 @@ class DB {
   }
   void Invariant(bool ok, const std::string &what) const;
   void Wait(std::condition_variable &cv, const std::function<bool()> &cond);
-  void Enqueue(Commit c);
+  void Enqueue(Commit c, size_t max_tails, const std::function<void(uint64_t)> &record);
   // Retire disposes of the chains a commit at ts trimmed: kept with
   // keep_trimmed, held until durable when a store may still be writing
   // them, and freed otherwise.
   void Retire(uint64_t ts, std::vector<Version *> &tails);
   Status WaitDurable(uint64_t ts);
+
+  // Transitions hold the commit lock and the durability mutex in that
+  // order. Readers and the async acknowledgment path need only a load.
+  enum class State { kOpen, kClosing, kFailed };
+  std::atomic<State> state_{State::kOpen};
+  void Stop(State state);
 
   Options opts_;
   // tables_ lists every table by ID, base and index alike; DDL replaces the
@@ -425,18 +439,27 @@ class Txn {
   // indexed columns.
   Status IndexScan(int tbl, int idx, std::string_view lo, std::string_view hi, ColMask pred, ColMask proj,
                    const Match &match, std::vector<Rec> *out);
+  // An ordered cursor is valid within the opening transaction and
+  // statement. Use BeginStatement if writing during iteration. The first
+  // step chooses the starting end. Subsequent steps can change direction.
+  class Cursor;
+  Status OpenScan(int tbl, int idx, std::string_view lo, std::string_view hi, ColMask track, Cursor *c);
+  Status NextRow(Cursor *c, bool reverse, Rec *out, bool *found);
+
   // ScanRows returns whole rows in [lo, hi) of the primary key (idx < 0) or
   // of secondary index idx, recording reads of only track, Exists and the
   // indexed columns.
   Status ScanRows(int tbl, int idx, std::string_view lo, std::string_view hi, ColMask track, std::vector<Rec> *out);
 
   // Set assigns cols of an existing row from the full-width vals. It
-  // records a read of Exists only.
+  // records Exists and inherited components needed for unique claims.
   Status Set(int tbl, std::string_view pk, ColMask cols, Row vals);
   // Add adds delta to an integer column of an existing row. In kCellDelta
   // mode it records only a read of Exists, so concurrent Adds commute; in
   // the other modes, and on indexed columns, it also reads the column.
   Status Add(int tbl, std::string_view pk, int col, int64_t delta);
+  // True if a later assignment would obscure an intermediate delta.
+  bool HasDelta(int tbl, std::string_view pk, int col) const;
   // Insert creates a row, recording a read of Exists so a concurrent
   // insert of the same key conflicts.
   Status Insert(int tbl, std::string_view pk, Row row);
@@ -505,10 +528,11 @@ class Txn {
     RowKey k;
     RowNode *n;
     ColMask mask;
+    int claimant = -1;  // unique index entry only, a slot in writes_
   };
   struct ScanRange {
     int tbl;
-    std::string_view lo, hi;  // bucket keys; an empty hi is unbounded
+    std::string lo, hi;  // bucket keys; an empty hi is unbounded
   };
   struct WSlot {
     RowKey k;
@@ -520,11 +544,14 @@ class Txn {
   struct Undo {
     int i;
     Write *prev;
+    size_t claim_start;
+  };
+  struct ClaimUndo {
+    int read, prev;
   };
   struct ScanSpec {
     ColMask pred = 0, proj = 0;
     const Match *match = nullptr;
-    bool full = false;  // return whole rows
   };
   struct OwnRow {
     std::string_view key;
@@ -535,11 +562,11 @@ class Txn {
 
   Table *table(int tbl) const { return db_->table(tbl); }
   RowKey Key(int tbl, std::string_view pk);
-  void Record(const RowKey &k, RowNode *n, ColMask mask);
+  int Record(const RowKey &k, RowNode *n, ColMask mask);
   Write *Pending(const RowKey &k) const;
   Write *Seen(int i) const;
   Write *SeenPending(const RowKey &k) const;
-  void Put(const RowKey &k, RowNode *n, Write *w);
+  void Put(const RowKey &k, RowNode *n, Write *w, std::span<const int> claims = {});
   Row Snapshot(RowNode *n) const;
   Status View(RowNode *n, const Write *w, Row *out);
   ColMask ReadMask(ColMask cols, const Write *w) const;
@@ -549,13 +576,14 @@ class Txn {
   void Visit(const RowKey &k, RowNode *n, const Write *w, Row row, const ScanSpec &sp, std::vector<Rec> *out);
   Status Own(int tbl, const std::function<std::string_view(std::string_view pk, Row row)> &key, std::string_view lo,
              std::string_view hi, std::vector<OwnRow> *out);
+  void ExtendRange(Cursor *c, bool reverse);
   void RecordRange(Table *tb, std::string_view lo, std::string_view hi);
   Status ScanImpl(int tbl, std::string_view lo, std::string_view hi, ScanSpec sp, std::vector<Rec> *out);
   Status IndexScanImpl(int tbl, int idx, std::string_view lo, std::string_view hi, ScanSpec sp,
                        std::vector<Rec> *out);
   Write *Existing(const RowKey &k, RowNode **n, bool *exists);
   Write *ExistingForSet(const RowKey &k, RowNode **n, bool *exists);
-  Status CheckUnique(Table *tb, std::string_view pk, Row row, ColMask written);
+  Status CheckUnique(Table *tb, std::string_view pk, Row row, ColMask written, std::vector<int> *claims);
   Status Update(int tbl, std::string_view pk, ColMask written, const std::function<Status(Write *)> &fn);
   Write *NewWrite(Kind kind, bool existed, uint32_t width);
   Write *Clone(const Write *w);
@@ -585,6 +613,7 @@ class Txn {
   std::vector<WSlot> writes_;  // first-write order, for deterministic commits
   FlatMap<RowKey, int, RowKeyHash> wpos_;
   std::vector<Undo> undo_;
+  std::vector<ClaimUndo> claim_undo_;
 
   // While a statement is open, reads see this transaction's writes as they
   // stood when it began: a slot whose stmt_epoch matches holds its write
@@ -592,6 +621,20 @@ class Txn {
   // (existence, uniqueness) still see every write.
   int stmt_ = 0;
   uint64_t stmt_epoch_ = 1;
+};
+
+// Only statement-local changes need sorting. The committed side keeps
+// its current node, with one coalesced validation range per cursor.
+class Txn::Cursor {
+  friend class Txn;
+  Table *base_ = nullptr, *order_ = nullptr;
+  ColMask track_ = 0;
+  std::string lo_, hi_;
+  std::vector<OwnRow> own_;
+  std::optional<std::string_view> key_;
+  RowNode *node_ = nullptr;
+  std::optional<size_t> range_;
+  int end_ = 0;
 };
 
 // AddValue returns v+delta for an integer v, or kOverflow or kNotInteger.

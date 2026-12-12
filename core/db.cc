@@ -145,7 +145,7 @@ Table::~Table() {
 
 std::string Table::BucketOf(std::string_view key, unsigned bits) const {
   std::string b(prefix, '\0');
-  memcpy(b.data(), key.data(), std::min<size_t>(prefix, key.size()));
+  if (!key.empty()) memcpy(b.data(), key.data(), std::min<size_t>(prefix, key.size()));
   for (int i = prefix - 1; i >= 0 && bits > 0; i--) {
     if (bits >= 8) {
       b[i] = 0;
@@ -206,6 +206,13 @@ Status DB::Registry::Check() {
 
 DB::DB(Options opts, std::vector<Schema> schemas)
     : opts_(std::move(opts)), readers_(std::make_unique<Registry>()), dur_(std::make_unique<Durability>()) {
+  if (opts_.store) {
+    auto restrict = [](size_t &limit, size_t physical) {
+      if (physical && (!limit || physical < limit)) limit = physical;
+    };
+    restrict(opts_.max_key_bytes, opts_.store->MaxKeyBytes());
+    restrict(opts_.max_row_bytes, opts_.store->MaxRowBytes());
+  }
   table_lists_.push_back(std::make_unique<std::vector<Table *>>());
   tables_.store(table_lists_.back().get());
   for (size_t i = 0; i < schemas.size(); i++) {
@@ -333,11 +340,15 @@ uint64_t DB::ApproxRows(int tbl) const {
 uint64_t DB::CountRange(int tbl, int idx, std::string_view lo, std::string_view hi, uint64_t cap) const {
   Table *t = table(tbl);
   if (idx >= 0) t = t->indexes()[idx]->tbl;
+  // An estimate can run without a statement transaction. Pin a snapshot
+  // while following heads that a concurrent commit may replace and trim.
+  uint64_t snapshot = readers_->Begin(last_);
   // Deleted keys keep their nodes; bound the walk over them too.
   uint64_t n = 0, steps = 0;
   for (auto *x = t->rows.Seek(lo, nullptr, nullptr); x != nullptr && (hi.empty() || x->key() < hi) && n < cap && steps < 4 * cap;
        x = x->Next(), steps++)
-    if (!x->val.head.load(std::memory_order_acquire)->tombstone) n++;
+    if (Version *v = Visible(x, snapshot); v && !v->tombstone) n++;
+  readers_->End(snapshot);
   return n;
 }
 
@@ -400,7 +411,7 @@ Status DB::CheckInvariants() {
       if (!t->rows.Check() || !t->buckets.Check()) return Broken("table " + t->schema.name + ": skiplist out of order");
       for (RowNode *n = t->rows.First(); n != nullptr; n = n->Next()) {
         Version *v = n->val.head.load();
-        if (v == nullptr) return Broken("table " + t->schema.name + " row " + Hex(n->key()) + " has no versions");
+        if (!v) continue;  // a reserved key left by interrupted preparation
         if (v->ts > last)
           return Broken("table " + t->schema.name + " row " + Hex(n->key()) + " has version " + std::to_string(v->ts) +
                         " past last commit " + std::to_string(last));
@@ -463,10 +474,23 @@ void DB::Wait(std::condition_variable &cv, const std::function<bool()> &cond) {
   cv.wait(g, cond);
 }
 
-void DB::Enqueue(Commit c) {
+void DB::Enqueue(Commit c, size_t max_tails, const std::function<void(uint64_t)> &record) {
   {
-    std::lock_guard g(dur_->mu);
-    dur_->queue.push_back(std::move(c));
+    auto &d = *dur_;
+    std::lock_guard g(d.mu);
+    // This is the only producer. Flush can only reduce the number of
+    // retired chains, without reducing capacity, before Retire runs.
+    size_t need = d.limbo.size() + max_tails;
+    if (need > d.limbo.capacity()) d.limbo.reserve(2 * need);
+    d.queue.push_back(std::move(c));
+    if (record) {
+      try {
+        record(d.queue.back().ts);
+      } catch (...) {
+        d.queue.pop_back();
+        throw;
+      }
+    }
   }
   dur_->work.notify_one();
 }
@@ -485,10 +509,11 @@ void DB::Retire(uint64_t ts, std::vector<Version *> &tails) {
 }
 
 Status DB::WaitDurable(uint64_t ts) {
+  if (Stopped()) return Code::kClosed;
   if (opts_.store == nullptr || opts_.no_sync || bugAckBeforeSync) return {};
   bool closed = false;
   Wait(dur_->durable_cond, [&] {
-    if (dur_->failed || dur_->closed) {
+    if (Stopped()) {
       closed = true;
       return true;
     }
@@ -503,12 +528,12 @@ uint64_t DB::DurableTs() {
 }
 
 bool DB::WaitWork() {
-  bool open = true;
+  bool work = false;
   Wait(dur_->work, [&] {
-    open = !dur_->closed && !dur_->failed;
-    return !open || !dur_->queue.empty();
+    work = state_.load() != State::kFailed && !dur_->queue.empty();
+    return work || Stopped();
   });
-  return open;
+  return work;
 }
 
 Status DB::Flush() {
@@ -516,11 +541,9 @@ Status DB::Flush() {
   std::vector<Commit> batch;
   {
     std::lock_guard g(d.mu);
+    if (state_.load() == State::kFailed) return Code::kClosed;
+    if (d.queue.empty()) return {};
     batch.swap(d.queue);
-  }
-  if (batch.empty()) return {};
-  {
-    std::lock_guard g(d.mu);
     d.last_batch = batch.size();
   }
   bool timed = opts_.gather && opts_.now;
@@ -528,26 +551,26 @@ Status DB::Flush() {
   Status st = opts_.store->Write(batch);
   if (st.ok()) st = opts_.store->Sync();
   int64_t took = timed ? opts_.now() - t0 : 0;
+  if (!st.ok()) {
+    // Some or none of this batch may have landed. Never write across it.
+    Stop(State::kFailed);
+    return st;
+  }
   std::vector<Version *> freed;
   {
     std::lock_guard g(d.mu);
     d.last_flush_ns = took;
-    if (!st.ok()) {
-      d.failed = true;
-    } else {
-      uint64_t flushed = batch.back().ts;
-      d.durable = flushed;
-      if (bugAckJoined && !d.queue.empty()) d.durable = d.queue.back().ts;
-      // A chain trimmed by the commit at ts holds versions older than ts,
-      // which are written once everything through ts-1 is.
-      size_t i = 0;
-      while (i < d.limbo.size() && d.limbo[i].first <= flushed + 1) freed.push_back(d.limbo[i++].second);
-      d.limbo.erase(d.limbo.begin(), d.limbo.begin() + i);
-    }
+    uint64_t flushed = batch.back().ts;
+    d.durable = flushed;
+    if (bugAckJoined && !d.queue.empty()) d.durable = d.queue.back().ts;
+    // A chain trimmed by the commit at ts holds versions older than ts.
+    size_t i = 0;
+    while (i < d.limbo.size() && d.limbo[i].first <= flushed + 1) freed.push_back(d.limbo[i++].second);
+    d.limbo.erase(d.limbo.begin(), d.limbo.begin() + i);
   }
   d.durable_cond.notify_all();
   for (Version *v : freed) Version::FreeChain(v);
-  return st;
+  return {};
 }
 
 Status DB::RunWriter() {
@@ -571,30 +594,35 @@ Status DB::RunWriter() {
   return {};
 }
 
-void DB::Close() {
+void DB::Close() { Stop(State::kClosing); }
+
+void DB::Stop(State state) {
+  Lock();
   {
     std::lock_guard g(dur_->mu);
-    dur_->closed = true;
+    if (state_.load() != State::kFailed) state_.store(state, std::memory_order_release);
   }
+  Unlock();
   dur_->work.notify_all();
   dur_->durable_cond.notify_all();
 }
 
 // Restore installs a recovered row at ts, with its index entries, and moves
 // the table's counters past an 8-byte key.
-static void Restore(Table *t, uint64_t ts, std::string_view key, Row row, std::string *scratch) {
-  Version *v = Version::Make(ts, t->all | kExists, &row);
+static Status Restore(Table *t, uint64_t ts, std::string_view key, Row row, std::string *scratch) {
+  if (row.size() != size_t(t->width)) return Broken("wrong row width in " + t->schema.name);
   RowNode *n = t->rows.GetOrInsert(key, nullptr);
-  if (Version *old = n->val.head.exchange(v))
-    Version::FreeChain(old);
-  else
-    t->live.fetch_add(1, std::memory_order_relaxed);
+  if (n->val.head.load()) return Broken("duplicate primary key loading " + t->schema.name);
+  n->val.head.store(Version::Make(ts, t->all | kExists, &row));
+  t->live.fetch_add(1, std::memory_order_relaxed);
   Value pkv = Value::Str(key);
   Row pkrow(&pkv, 1);
   for (IndexDef *ix : t->indexes()) {
     ix->EntryKey(row, key, scratch);
-    Version *e = Version::Make(ts, ix->tbl->all | kExists, &pkrow);
-    Version::FreeChain(ix->tbl->rows.GetOrInsert(*scratch, nullptr)->val.head.exchange(e));
+    RowNode *entry = ix->tbl->rows.GetOrInsert(*scratch, nullptr);
+    if (entry->val.head.load())
+      return Broken("duplicate key loading " + ix->tbl->schema.name + " key " + Hex(*scratch));
+    entry->val.head.store(Version::Make(ts, ix->tbl->all | kExists, &pkrow));
   }
   if (key.size() == 8) {
     uint64_t id = 0;
@@ -604,19 +632,29 @@ static void Restore(Table *t, uint64_t ts, std::string_view key, Row row, std::s
       t->hidden.store(id);
     }
   }
+  return {};
 }
 
 Status DB::LoadRows(int tbl, const std::function<Status(const RowPut &)> &load) {
   Table *t = table(tbl);
   uint64_t ts = recovered_;
   std::string k;
-  return load([&](std::string_view key, Row row) { Restore(t, ts, key, row, &k); });
+  Status restored;
+  Status st = load([&](std::string_view key, Row row) {
+    if (restored.ok()) restored = Restore(t, ts, key, row, &k);
+  });
+  if (!st.ok()) return st;
+  return restored;
 }
 
 Status DB::Recover(uint64_t last, const std::function<Status(const Put &)> &load) {
   if (last_.load() != 0) return Broken("recover into a non-empty database");
   std::string k;
-  Status st = load([&](int tbl, std::string_view key, Row row) { Restore(table(tbl), last, key, row, &k); });
+  Status restored;
+  Status st = load([&](int tbl, std::string_view key, Row row) {
+    if (restored.ok()) restored = Restore(table(tbl), last, key, row, &k);
+  });
+  if (!restored.ok()) return restored;
   if (!st.ok()) return st;
   recovered_ = last;
   last_.store(last, std::memory_order_release);

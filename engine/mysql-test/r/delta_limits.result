@@ -1,0 +1,91 @@
+CREATE TABLE narrow (id INT PRIMARY KEY, n TINYINT NOT NULL, u TINYINT UNSIGNED NOT NULL) ENGINE=CELLTNX;
+INSERT INTO narrow VALUES (1,126,254);
+BEGIN;
+UPDATE narrow SET n=n+1;
+UPDATE narrow SET n=n+1;
+COMMIT;
+ERROR 22003: BIGINT value is out of range in 'a delta at commit'
+UPDATE narrow SET n=n-1;
+BEGIN;
+UPDATE narrow SET u=u+1;
+UPDATE narrow SET u=u+1;
+COMMIT;
+ERROR 22003: BIGINT value is out of range in 'a delta at commit'
+UPDATE narrow SET u=u-1;
+SELECT * FROM narrow;
+id	n	u
+1	126	254
+SET sql_mode='';
+BEGIN;
+UPDATE narrow SET n=n+10;
+Warnings:
+Warning	1264	Out of range value for column 'n' at row 1
+UPDATE narrow SET n=1;
+COMMIT;
+ERROR 40001: Deadlock found when trying to get lock; try restarting transaction
+SET sql_mode=DEFAULT;
+SELECT * FROM narrow;
+id	n	u
+1	1	254
+DROP TABLE narrow;
+CREATE TABLE nullable (id INT PRIMARY KEY, n INT, m INT NOT NULL) ENGINE=CELLTNX;
+INSERT INTO nullable VALUES (1,NULL,0),(2,NULL,0);
+BEGIN;
+UPDATE nullable SET n=n+1,m=1 WHERE id=1;
+UPDATE nullable SET n=100 WHERE id=1;
+COMMIT;
+ERROR 40001: Deadlock found when trying to get lock; try restarting transaction
+BEGIN;
+UPDATE nullable SET n=n+1 WHERE id=2;
+UPDATE nullable SET m=1 WHERE id=1;
+UPDATE nullable SET n=100 WHERE id=2;
+COMMIT;
+ERROR 40001: Deadlock found when trying to get lock; try restarting transaction
+SELECT * FROM nullable ORDER BY id;
+id	n	m
+1	100	0
+2	100	0
+DROP TABLE nullable;
+CREATE TABLE positive (id INT PRIMARY KEY, n INT NOT NULL CHECK(n>=0)) ENGINE=CELLTNX;
+INSERT INTO positive VALUES (1,1),(2,10);
+BEGIN;
+UPDATE positive SET n=n-1 WHERE id=1;
+UPDATE positive SET n=n+1 WHERE id=1;
+UPDATE positive SET n=20 WHERE id=2;
+BEGIN;
+SELECT n FROM positive WHERE id=2;
+n
+10
+UPDATE positive SET n=n-1 WHERE id=1;
+COMMIT;
+COMMIT;
+ERROR 40001: Deadlock found when trying to get lock; try restarting transaction
+UPDATE positive SET n=1 WHERE id=1;
+BEGIN;
+SELECT n FROM positive WHERE id=2;
+n
+10
+SAVEPOINT s;
+UPDATE positive SET n=n-1 WHERE id=1;
+ROLLBACK TO s;
+UPDATE positive SET n=20 WHERE id=2;
+BEGIN;
+SELECT n FROM positive WHERE id=2;
+n
+10
+UPDATE positive SET n=n-1 WHERE id=1;
+COMMIT;
+COMMIT;
+ERROR 40001: Deadlock found when trying to get lock; try restarting transaction
+SELECT * FROM positive ORDER BY id;
+id	n
+1	0
+2	10
+DROP TABLE positive;
+CREATE TABLE wide (id INT PRIMARY KEY, u BIGINT UNSIGNED, a BIGINT CHECK(a < 1.00000000000000000001)) ENGINE=CELLTNX;
+INSERT INTO wide VALUES (1,0,1);
+UPDATE wide SET u=u+9223372036854775808;
+SELECT * FROM wide;
+id	u	a
+1	9223372036854775808	1
+DROP TABLE wide;

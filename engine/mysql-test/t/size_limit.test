@@ -1,0 +1,8 @@
+CREATE TABLE boundary (id INT PRIMARY KEY, v LONGBLOB) ENGINE=CELLTNX;
+INSERT INTO boundary VALUES (1, REPEAT('v',16777197));
+--error ER_TOO_BIG_ROWSIZE
+INSERT INTO boundary VALUES (2, REPEAT('v',16777198));
+INSERT INTO boundary VALUES (3, 'still writable');
+--source include/restart_mysqld.inc
+SELECT id,LENGTH(v) FROM boundary ORDER BY id;
+DROP TABLE boundary;

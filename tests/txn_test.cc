@@ -204,6 +204,20 @@ TEST(Txn, OverflowIsConstraint) {
   WANT_CODE(tx->Commit(), Code::kConstraint);
 }
 
+TEST(Txn, DiscardedDeltaRecordsRead) {
+  auto db = Open(Mode::kCellDelta, 1);
+  auto a = db->Begin(), b = db->Begin();
+  int sp = a->Savepoint();
+  MUST(a->Add(kUsers, A, kWallet, -1));
+  EXPECT_TRUE(a->HasDelta(kUsers, A, kWallet));
+  a->RollbackTo(sp);
+  EXPECT_FALSE(a->HasDelta(kUsers, A, kWallet));
+  MUST(a->Set(kUsers, B, Col(kName), Vals(kName, 20)));
+  MUST(b->Add(kUsers, A, kWallet, -1));
+  MUST(b->Commit());
+  WANT_CONFLICT(a->Commit());
+}
+
 TEST(Txn, Savepoint) {
   auto db = Open(Mode::kCell, 50);
   auto tx = db->Begin();
@@ -441,6 +455,121 @@ TEST(Txn, RefreshPinsEarlierRows) {
   }
   EXPECT_EQ(db.ChainLength(0, K(1)), 2);
   MUST(db.CheckInvariants());
+}
+
+TEST(Txn, InterruptedPreparation) {
+  struct Journal : Store {
+    std::vector<std::string> keys;
+    Status Write(std::span<const Commit> batch) override {
+      for (auto &c : batch)
+        for (auto &w : c.writes) keys.emplace_back(w.key);
+      return {};
+    }
+    Status Sync() override { return {}; }
+  };
+  for (bool durable : {false, true}) {
+    Journal journal;
+    std::function<void()> interrupt;
+    Options o;
+    if (durable) o.store = &journal;
+    o.interleave = [&] { if (interrupt) interrupt(); };
+    o.wait = [](auto ready) { EXPECT_TRUE(ready()); };
+    DB db(o, {OtherSchema()});
+    auto reader = db.Begin(), w = db.Begin();
+    const std::string key = "xzz";
+    ASSERT_GT(LevelOf(key), 1);
+    MUST(w->Insert(0, key, Ints({1})));
+    MUST(w->Insert(0, B, Ints({2})));
+    int calls = 0;
+    interrupt = [&] {
+      ++calls;
+      if (calls == 3) {  // between level zero and level one
+        EXPECT_FALSE(reader->Changed(0, key));
+        EXPECT_EQ(db.CountRange(0, -1, "", "", 10), 0u);
+      }
+      if (calls == 2 + LevelOf(key)) throw std::bad_alloc();
+    };
+    EXPECT_THROW(w->Install(), std::bad_alloc);
+    interrupt = nullptr;
+    EXPECT_EQ(db.LastCommitTs(), 0u);
+    MUST(db.CheckInvariants());
+
+    auto next = db.Begin();
+    MUST(next->Insert(0, A, Ints({3})));
+    MUST(next->Install());
+    if (durable) {
+      MUST(db.Flush());
+      EXPECT_EQ(journal.keys, std::vector<std::string>{A});
+    }
+    EXPECT_FALSE(reader->Changed(0, key));
+    EXPECT_EQ(db.CountRange(0, -1, "", "", 10), 1u);
+    auto reuse = db.Begin();
+    MUST(reuse->Insert(0, key, Ints({4})));
+    MUST(reuse->Install());
+    EXPECT_TRUE(reader->Changed(0, key));
+    MUST(db.CheckInvariants());
+  }
+}
+
+TEST(Txn, EstimateDuringTrim) {
+  auto db = Open(Mode::kCellDelta, 10);
+  std::atomic<bool> done{false};
+  std::thread optimizer([&] {
+    do {
+      EXPECT_EQ(db->CountRange(kUsers, -1, "", "", 10), 2u);
+    } while (!done);
+  });
+  for (int i = 0; i < 3000; i++) {
+    auto tx = db->Begin();
+    EXPECT_TRUE(tx->Add(kUsers, A, kWallet, 1).ok());
+    EXPECT_TRUE(tx->Commit().ok());
+  }
+  done = true;
+  optimizer.join();
+}
+
+// Simulate a second commit arriving while the writer has the first batch.
+// A failed flush must remain terminal through Close, even without sync waits.
+TEST(Txn, FailedWriterNeverSkipsABatch) {
+  for (bool async : {false, true}) {
+    for (bool fail_sync : {false, true}) {
+      struct FailingStore : Store {
+        std::function<void()> during;
+        bool fail_sync;
+        int writes = 0;
+        Status Write(std::span<const Commit> batch) override {
+          EXPECT_EQ(batch.size(), 1u);
+          writes++;
+          during();
+          return fail_sync ? Code::kOk : Code::kIo;
+        }
+        Status Sync() override { return Code::kIo; }
+      } store;
+      store.fail_sync = fail_sync;
+      DB db(Options{.store = &store, .no_sync = async}, {OtherSchema()});
+      auto a = db.Begin();
+      MUST(a->Insert(0, A, Ints({1})));
+      MUST(a->Install());
+      auto reader = db.Begin(), queued = db.Begin(), later = db.Begin();
+      MUST(later->Insert(0, K(3), Ints({3})));
+      store.during = [&] {
+        MUST(queued->Insert(0, B, Ints({2})));
+        MUST(queued->Install());
+      };
+      WANT_CODE(db.RunWriter(), Code::kIo);
+      WANT_CODE(queued->WaitDurable(), Code::kClosed);
+      WANT_CODE(a->WaitDurable(), Code::kClosed);
+      WANT_CODE(reader->Commit(), Code::kClosed);
+      WANT_CODE(later->Commit(), Code::kClosed);
+      WANT_CODE(db.Begin()->Insert(0, A, Ints({3})), Code::kClosed);
+      EXPECT_EQ(db.LastCommitTs(), 2u);
+      db.Close();
+      EXPECT_FALSE(db.WaitWork());
+      WANT_CODE(db.Flush(), Code::kClosed);
+      EXPECT_EQ(db.DurableTs(), 0u);
+      EXPECT_EQ(store.writes, 1);
+    }
+  }
 }
 
 // Size limits: a write past the row limit fails at once, and a merge that

@@ -14,7 +14,8 @@
 # server-side prepared statements and adds -prep to each label. EXTRA adds
 # mysqld flags to every server, and LABEL a suffix to celltnx labels, e.g.
 # EXTRA=--celltnx-lock-wait-ms=0 LABEL=-nowait. CLIENTS sets the number of
-# clients (default 32).
+# clients (default 32). SQLBENCH and PLUGIN_DIR can point to an already
+# built driver and a particular MySQL plugin directory, respectively.
 # MYSQL_ROOT (default ~/.cache/celltnx) holds the build; the data directory
 # goes under it and is removed on exit.
 set -euo pipefail
@@ -39,21 +40,30 @@ cleanup() {
 	rm -rf "$work"
 }
 trap cleanup EXIT
-(cd bench/sqlbench && go build -o "$work/sqlbench" .)
-"$build/bin/mysqld" --no-defaults --initialize-insecure --datadir="$work/pristine" >"$work/init.log" 2>&1
+if [[ -n ${SQLBENCH:-} ]]; then
+	ln -s "$(realpath "$SQLBENCH")" "$work/sqlbench"
+else
+	(cd bench/sqlbench && go build -o "$work/sqlbench" .)
+fi
+server=("$build/bin/mysqld" --no-defaults --basedir="$build" --secure-file-priv=NULL)
+"${server[@]}" --initialize-insecure --datadir="$work/pristine" >"$work/init.log" 2>&1 || { cat "$work/init.log" >&2; exit 1; }
 
 start() { # extra mysqld flags...
 	rm -rf "$work/data"
 	cp -a "$work/pristine" "$work/data"
 	# shellcheck disable=SC2086 # EXTRA holds several flags
-	"$build/bin/mysqld" --no-defaults --datadir="$work/data" --port=$port --socket="$sock" \
+	"${server[@]}" --datadir="$work/data" --port=$port --socket="$sock" \
 		--bind-address=127.0.0.1 --mysqlx=OFF --disable-log-bin --max-connections=1000 \
 		--innodb-buffer-pool-size=4G --innodb-lock-wait-timeout=10 --innodb-flush-log-at-trx-commit="$durable" \
-		--plugin-dir="$build/plugin_output_directory" --plugin-load-add=ha_celltnx.so --celltnx-sync="$durable" \
+		--plugin-dir="${PLUGIN_DIR:-$build/plugin_output_directory}" --plugin-load-add=ha_celltnx.so --celltnx-sync="$durable" \
 		${EXTRA:-} "$@" >"$work/mysqld.log" 2>&1 &
 	pid=$!
 	for _ in $(seq 150); do
-		if "$build/bin/mysqladmin" --no-defaults -uroot --socket="$sock" ping >/dev/null 2>&1; then return; fi
+		if "$build/bin/mysqladmin" --no-defaults -uroot --socket="$sock" ping >/dev/null 2>&1; then
+			"$build/bin/mysql" --no-defaults -uroot --socket="$sock" -BN -e \
+				'SELECT VERSION(), @@innodb_flush_log_at_trx_commit, @@celltnx_durable, @@celltnx_sync, @@celltnx_mode, @@log_bin'
+			return
+		fi
 		sleep 0.2
 	done
 	cat "$work/mysqld.log" >&2

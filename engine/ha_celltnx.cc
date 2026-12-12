@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <chrono>
+#include <limits>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -320,16 +321,11 @@ static int ColumnOf(Item *it, TABLE *t, const TableInfo &info) {
   return Numeric(info.cols[col]) ? col : -1;
 }
 
-static bool NumericConst(Item *it) {
-  if (!it->const_item()) return false;
-  Item_result r = it->result_type();
-  return r == INT_RESULT || r == REAL_RESULT || r == DECIMAL_RESULT;
-}
-
-static long double ConstValue(Item *it) {
-  if (it->result_type() == INT_RESULT)
-    return it->unsigned_flag ? (long double)(ulonglong)it->val_int() : (long double)it->val_int();
-  return it->val_real();
+// Translate only comparisons we can represent exactly. In particular,
+// val_real() rounds DECIMAL constants before the merged-row check.
+static bool ExactComparison(const ColSpec &col, Item *constant) {
+  return std::numeric_limits<long double>::digits >= 64 && col.kind != ColKind::kFloat &&
+         constant->type() == Item::INT_ITEM;
 }
 
 static Item_func::Functype Flip(Item_func::Functype f) {
@@ -362,11 +358,11 @@ static bool Translate(Item *it, TABLE *t, const TableInfo &info, Pred *out, ColM
         col = ColumnOf(a, t, info);
         op = Flip(op);
       }
-      if (col < 0 || !NumericConst(b)) return false;
+      if (col < 0 || !ExactComparison(info.cols[col], b)) return false;
       out->op = Pred::kCmp;
       out->cmp = op;
       out->col = col;
-      out->num = ConstValue(b);
+      out->num = b->unsigned_flag ? (long double)(ulonglong)b->val_int() : (long double)b->val_int();
       *cols |= Col(col);
       return true;
     }
@@ -688,7 +684,6 @@ static int Deinit(void *) {
   if (engine->store) {
     engine->db->Close();
     engine->writer.join();
-    (void)engine->db->Flush();  // commits queued as the writer stopped
   }
   engine->db.reset();
   delete engine;
@@ -702,7 +697,7 @@ ha_celltnx::ha_celltnx(handlerton *h, TABLE_SHARE *share) : handler(h, share) {}
 ha_celltnx::~ha_celltnx() = default;
 
 handler::Table_flags ha_celltnx::table_flags() const {
-  return HA_BINLOG_ROW_CAPABLE | HA_BINLOG_STMT_CAPABLE | HA_NULL_IN_KEY |
+  return HA_BINLOG_ROW_CAPABLE | HA_BINLOG_STMT_CAPABLE | HA_NULL_IN_KEY | HA_DUPLICATE_POS |
          HA_PRIMARY_KEY_REQUIRED_FOR_POSITION | HA_PRIMARY_KEY_IN_READ_INDEX | HA_NO_PREFIX_CHAR_KEYS;
 }
 
@@ -716,6 +711,15 @@ Txn *ha_celltnx::txn() {
   return trx->txn.get();
 }
 
+// Both normal position references and the owner returned by a duplicate
+// use the same representation, including the hidden primary key.
+static void StoreRef(uchar *dest, uint capacity, std::string_view pk) {
+  assert(pk.size() + 2 <= capacity && pk.size() <= 65535);
+  memset(dest, 0, capacity);
+  int2store(dest, uint16_t(pk.size()));
+  memcpy(dest + 2, pk.data(), pk.size());
+}
+
 int ha_celltnx::Fail(const Status &st, const char *what) {
   switch (st.code()) {
     case Code::kDuplicateKey: {
@@ -725,11 +729,13 @@ int ha_celltnx::Fail(const Status &st, const char *what) {
         for (size_t k = 0; k < info_->keys.size(); k++)
           if (info_->keys[k].name == ix) dup_key_ = uint(k);
       errkey = dup_key_;
+      StoreRef(dup_ref, ref_length, st.error().owner);
       return HA_ERR_FOUND_DUPP_KEY;
     }
     case Code::kNotFound:
       return HA_ERR_KEY_NOT_FOUND;
     case Code::kTooLarge:
+      my_error(ER_TOO_BIG_ROWSIZE, MYF(0), long(16 << 20));
       return HA_ERR_TOO_BIG_ROW;
     default:
       my_printf_error(ER_INTERNAL_ERROR, "celltnx %s: %s", MYF(0), what, st.Message().c_str());
@@ -828,7 +834,19 @@ int ha_celltnx::Load(const Rec &rec, uchar *buf) {
   memcpy(buf, table->s->default_values, table->s->null_bytes);
   for (size_t i = 0; i < info_->cols.size(); i++) WriteField(table->field[i], info_->cols[i], rec.row[i], buf, table);
   cur_pk_ = rec.pk;
-  if (delta_ != 0) GetTrx(ha_thd())->promote.push_back({info_->id, cur_pk_, delta_});
+  if (delta_ != 0) {
+    // NULL + k can be skipped by MySQL without a call to update_row.
+    // Its row count and result still depend on the old NULL.
+    ColMask nulls = 0;
+    EachCol(delta_, [&](int c) { if (rec.row[c].null()) nulls |= Col(c); });
+    if (nulls) {
+      std::vector<Value> ignored;
+      bool found;
+      Status st = txn()->CurrentRow(info_->id, cur_pk_, nulls, &ignored, &found);
+      if (!st.ok()) return Fail(st, "track NULL");
+    }
+    GetTrx(ha_thd())->promote.push_back({info_->id, cur_pk_, delta_});
+  }
   return 0;
 }
 
@@ -859,7 +877,19 @@ void ha_celltnx::Prepare() {
       else
         assigned_ = write;  // a shape this cannot read: write what MySQL says
   }
-  if (engine->db->mode() == Mode::kRow) {
+  // The explicit assignment list omits ON UPDATE fields. Triggers can
+  // change any value, so preserve their complete output.
+  if (write) {
+    for (size_t c = 0; c < info_->cols.size(); c++)
+      if (table->field[c]->has_update_default_datetime_value_expression()) assigned_ |= Col(int(c));
+    if (table->triggers) assigned_ = info_->all;
+  }
+  bool moves_key = false;
+  if (info_->pk >= 0)
+    for (int c : info_->keys[info_->pk].cols) moves_key |= (assigned_ & Col(c)) != 0;
+  // Moving a key copies the full source image to a new row. Every field
+  // is an input, including those absent from the SQL assignment list.
+  if (moves_key || engine->db->mode() == Mode::kRow) {
     track_ = info_->all;
     return;
   }
@@ -867,11 +897,13 @@ void ha_celltnx::Prepare() {
   // MySQL skips an update whose new row equals the old one, comparing the
   // assigned columns' old values, so those count as read.
   track_ = (read | assigned_) & ~delta_;
+  if (assigned_ & info_->final) track_ |= info_->final;
 }
 
 bool ha_celltnx::IsDelta(int col, Item *val) const {
   ColKind kind = info_->cols[col].kind;
   if (kind != ColKind::kInt && kind != ColKind::kUint) return false;
+  if (table->field[col]->real_type() == MYSQL_TYPE_YEAR) return false;
   val = val->real_item();
   if (val->type() != Item::FUNC_ITEM) return false;
   auto *f = down_cast<Item_func *>(val);
@@ -882,7 +914,7 @@ bool ha_celltnx::IsDelta(int col, Item *val) const {
   };
   auto is_const = [](Item *a) {
     a = a->real_item();
-    return a->result_type() == INT_RESULT && (a->const_item() || a->type() == Item::PARAM_ITEM);
+    return a->result_type() == INT_RESULT && (a->type() == Item::INT_ITEM || a->type() == Item::PARAM_ITEM);
   };
   Item *a = f->arguments()[0], *b = f->arguments()[1];
   switch (f->functype()) {
@@ -901,7 +933,7 @@ bool ha_celltnx::IsDelta(int col, Item *val) const {
 // statement shape it does not recognize, gets plain reads and writes.
 ColMask ha_celltnx::ClassifyDeltas(THD *thd) {
   LEX *lex = thd->lex;
-  if (lex->is_ignore() || table->triggers != nullptr || table->vfield != nullptr) return 0;
+  if (!thd->is_strict_mode() || lex->is_ignore() || table->triggers != nullptr || table->vfield != nullptr) return 0;
   // The assignments, and the other expressions that read this table's
   // stored row: an UPDATE's WHERE and ORDER BY. An INSERT's values describe
   // the new row, and a SELECT feeding it reads through another handler.
@@ -955,13 +987,28 @@ void ha_celltnx::InstallChecks() {
   if (info_->checks_done) return;
   info_->checks_done = true;
   std::vector<Check> checks;
+  // The executor range-checks each statement against its snapshot. A
+  // second valid increment can move the merged value outside that type.
+  for (int i = 0; i < int(info_->cols.size()); i++) {
+    ColKind kind = info_->cols[i].kind;
+    if ((kind != ColKind::kInt && kind != ColKind::kUint) ||
+        table->field[i]->real_type() == MYSQL_TYPE_YEAR || (info_->indexed & Col(i))) continue;
+    unsigned bits = table->field[i]->pack_length() * 8;
+    if (bits >= 64) continue;  // AddValue enforces the 64-bit bounds
+    checks.push_back(Check{"txn: integer overflow", Col(i), [i, bits](Row r) {
+      if (r[i].null()) return true;
+      if (r[i].type == Type::kUint) return r[i].u < (uint64_t(1) << bits);
+      int64_t limit = int64_t(1) << (bits - 1);
+      return r[i].i >= -limit && r[i].i < limit;
+    }});
+  }
   if (table->table_check_constraint_list != nullptr) {
     for (Sql_table_check_constraint &cc : *table->table_check_constraint_list) {
       if (!cc.is_enforced() || cc.value_generator() == nullptr) continue;
       Item *expr = cc.value_generator()->expr_item;
       auto pred = std::make_shared<Pred>();
       ColMask cols = 0;
-      if (Translate(expr, table, *info_, pred.get(), &cols))
+      if (Translate(expr, table, *info_, pred.get(), &cols) && std::has_single_bit(cols))
         checks.push_back(Check{std::string(cc.name().str, cc.name().length), cols,
                                [pred](Row r) { return Eval(*pred, r) != kFalse; }});
       else
@@ -972,21 +1019,21 @@ void ha_celltnx::InstallChecks() {
 }
 
 int ha_celltnx::Scan(int idx, std::string_view lo, std::string_view hi, bool reverse) {
-  rows_.clear();
   Prepare();
-  Status st = txn()->ScanRows(info_->id, idx, lo, hi, track_, &rows_);
-  if (!st.ok()) return Fail(st, "scan");
-  pos_ = reverse ? long(rows_.size()) - 1 : 0;
-  return 0;
+  reverse_ = reverse;
+  Status st = txn()->OpenScan(info_->id, idx, lo, hi, track_, &cursor_.emplace());
+  return st.ok() ? 0 : Fail(st, "scan");
 }
 
 int ha_celltnx::Emit(uchar *buf, int not_found) {
-  if (pos_ < 0 || pos_ >= long(rows_.size())) return not_found;
-  return Load(rows_[pos_], buf);
+  if (!cursor_) return not_found;
+  bool found;
+  if (Status st = txn()->NextRow(&*cursor_, reverse_, &rec_, &found); !st.ok()) return Fail(st, "scan");
+  return found ? Load(rec_, buf) : not_found;
 }
 
 int ha_celltnx::Step(uchar *buf, int dir) {
-  pos_ += dir;
+  reverse_ = dir < 0;
   return Emit(buf, HA_ERR_END_OF_FILE);
 }
 
@@ -1084,10 +1131,12 @@ int ha_celltnx::delete_table(const char *name, const dd::Table *table_def) {
   return 0;
 }
 
-int ha_celltnx::rename_table(const char *from, const char *to, const dd::Table *, dd::Table *) {
+int ha_celltnx::rename_table(const char *from, const char *to, const dd::Table *from_def, dd::Table *) {
   std::lock_guard g(engine->mu);
   auto it = engine->tables.find(from);
-  if (it == engine->tables.end()) return HA_ERR_NO_SUCH_TABLE;
+  // The dictionary ID (and therefore the store prefix) survives RENAME.
+  // After restart there may be no cached name to change yet.
+  if (it == engine->tables.end()) return DurableID(from_def) ? 0 : HA_ERR_NO_SUCH_TABLE;
   auto info = it->second;
   engine->tables.erase(it);
   engine->tables[to] = info;
@@ -1124,6 +1173,19 @@ int ha_celltnx::write_row(uchar *buf) {
   return 0;
 }
 
+// MySQL can ignore an individual row error and continue the statement.
+// A compound update must leave all its writes or none, retaining reads.
+class RowChange {
+ public:
+  explicit RowChange(Txn *tx) : tx_(tx), mark_(tx->Savepoint()) {}
+  ~RowChange() { if (tx_) tx_->RollbackTo(mark_); }
+  void Accept() { tx_ = nullptr; }
+
+ private:
+  Txn *tx_;
+  int mark_;
+};
+
 int ha_celltnx::update_row(const uchar *old_data, uchar *new_data) {
   ha_statistic_increment(&System_status_var::ha_update_count);
   Prepare();
@@ -1131,6 +1193,7 @@ int ha_celltnx::update_row(const uchar *old_data, uchar *new_data) {
     ReadRow(table, *info_, new_data, &vals_, &strs_);
     std::string pk_old = info_->pk < 0 ? cur_pk_ : EncodePK(old_data);
     std::string pk_new = info_->pk < 0 ? pk_old : EncodePK(new_data);
+    RowChange change(txn());
     Status st;
     if (pk_old != pk_new) {
       st = txn()->Delete(info_->id, pk_old);
@@ -1146,15 +1209,31 @@ int ha_celltnx::update_row(const uchar *old_data, uchar *new_data) {
         if (!st.ok()) return;
         Value o = ReadField(table->field[c], info_->cols[c], old_data, table, &scratch);
         const Value &n = vals_[c];
-        if (o.null() || n.null()) {
-          st = txn()->Set(info_->id, pk_old, Col(c), vals_);
-          return;
+        bool fallback = o.null() || n.null() || txn()->HasDelta(info_->id, pk_old, c);
+        int64_t d = 0;
+        if (!fallback) {
+          bool uns = info_->cols[c].kind == ColKind::kUint;
+          d = int64_t(uns ? n.u - o.u : uint64_t(n.i) - uint64_t(o.i));
+          // A valid assignment can span more than a signed 64-bit delta.
+          fallback = (d < 0) != (uns ? n.u < o.u : n.i < o.i);
         }
-        int64_t d = info_->cols[c].kind == ColKind::kUint ? int64_t(n.u - o.u) : int64_t(uint64_t(n.i) - uint64_t(o.i));
-        if (d != 0) st = txn()->Add(info_->id, pk_old, c, d);
+        if (fallback) {
+          std::vector<Value> ignored;
+          bool found;
+          st = txn()->CurrentRow(info_->id, pk_old, Col(c), &ignored, &found);
+          if (st.ok()) st = txn()->Set(info_->id, pk_old, Col(c), vals_);
+        } else if (d != 0) {
+          st = txn()->Add(info_->id, pk_old, c, d);
+        }
       });
     }
     if (!st.ok()) return Fail(st, "update");
+    change.Accept();
+    if (Field *ai = table->found_next_number_field; ai && (assigned_ & Col(int(ai->field_index())))) {
+      const Value &v = vals_[ai->field_index()];
+      if (v.type == Type::kUint) engine->db->BumpID(info_->id, v.u);
+      if (v.type == Type::kInt && v.i > 0) engine->db->BumpID(info_->id, uint64_t(v.i));
+    }
   } catch (const std::exception &e) {
     my_printf_error(ER_INTERNAL_ERROR, "celltnx: %s", MYF(0), e.what());
     return HA_ERR_INTERNAL_ERROR;
@@ -1173,12 +1252,8 @@ int ha_celltnx::delete_row(const uchar *buf) {
 // --- reads ---
 
 int ha_celltnx::rnd_init(bool scan) {
-  rows_.clear();
-  pos_ = -1;
-  if (!scan) return 0;
-  if (int err = Scan(-1, "", "", false)) return err;
-  pos_ = -1;
-  return 0;
+  cursor_.reset();
+  return scan ? Scan(-1, "", "", false) : 0;
 }
 
 int ha_celltnx::rnd_next(uchar *buf) {
@@ -1187,15 +1262,13 @@ int ha_celltnx::rnd_next(uchar *buf) {
 }
 
 int ha_celltnx::rnd_end() {
-  rows_.clear();
+  cursor_.reset();
   return 0;
 }
 
 void ha_celltnx::position(const uchar *record) {
   std::string pk = info_->pk < 0 ? cur_pk_ : EncodePK(record);
-  memset(ref, 0, ref_length);
-  int2store(ref, uint16_t(pk.size()));
-  memcpy(ref + 2, pk.data(), std::min<size_t>(pk.size(), ref_length - 2));
+  StoreRef(ref, ref_length, pk);
 }
 
 int ha_celltnx::rnd_pos(uchar *buf, uchar *pos) {
@@ -1203,25 +1276,25 @@ int ha_celltnx::rnd_pos(uchar *buf, uchar *pos) {
   std::string pk(reinterpret_cast<char *>(pos + 2), uint2korr(pos));
   Prepare();
   bool found;
-  if (Status st = txn()->GetRow(info_->id, pk, track_, &vals_, &found); !st.ok()) return Fail(st, "read");
+  // The server passes dup_ref itself after HA_ERR_FOUND_DUPP_KEY. Only
+  // that lookup must see writes made earlier in this very statement.
+  Status st = pos == dup_ref ? txn()->CurrentRow(info_->id, pk, track_, &vals_, &found)
+                             : txn()->GetRow(info_->id, pk, track_, &vals_, &found);
+  if (!st.ok()) return Fail(st, "read");
   if (!found) return HA_ERR_KEY_NOT_FOUND;
-  rows_.assign(1, Rec{std::string_view(), vals_});
-  pos_ = 0;
-  pk_store_ = pk;
-  rows_[0].pk = pk_store_;
-  return Load(rows_[0], buf);
+  cursor_.reset();
+  return Load(Rec{pk, vals_}, buf);
 }
 
 int ha_celltnx::index_init(uint idx, bool) {
   active_index = idx;
-  rows_.clear();
-  pos_ = -1;
+  cursor_.reset();
   return 0;
 }
 
 int ha_celltnx::index_end() {
   active_index = MAX_KEY;
-  rows_.clear();
+  cursor_.reset();
   return 0;
 }
 
@@ -1275,16 +1348,8 @@ int ha_celltnx::index_read_map(uchar *buf, const uchar *key, key_part_map map, e
       if (int err = LockRow(k, !for_update_)) return err;
     bool found;
     if (Status st = txn()->GetRow(info_->id, k, track_, &vals_, &found); !st.ok()) return Fail(st, "read");
-    if (!found) {
-      rows_.clear();
-      pos_ = -1;
-      return HA_ERR_KEY_NOT_FOUND;
-    }
-    rows_.assign(1, Rec{std::string_view(), vals_});
-    pos_ = 0;
-    pk_store_ = k;
-    rows_[0].pk = pk_store_;
-    return Load(rows_[0], buf);
+    cursor_.reset();
+    return found ? Load(Rec{k, vals_}, buf) : HA_ERR_KEY_NOT_FOUND;
   }
   int idx = ks.primary ? -1 : ks.core_index;
   std::string succ = keys::Succ(k);

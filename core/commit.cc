@@ -18,11 +18,15 @@ Status Txn::WaitDurable() {
 
 Status Txn::Install() {
   if (done_) return Code::kDone;
-  done_ = true;
+  if (db_->Stopped()) {
+    Abort();
+    return Code::kClosed;
+  }
   DB *db = db_;
   std::vector<WSlot> ws;
   for (const WSlot &s : writes_)
     if (s.w != nullptr) ws.push_back(s);
+  done_ = true;
   if (ws.empty()) {
     serial_ = read_ts_;
     EndSnapshot();
@@ -53,14 +57,20 @@ Status Txn::Install() {
   return st;
 }
 
-// InstallRec is one version to append: a merged row or a derived index
-// entry.
+struct FreeVersion {
+  void operator()(Version *v) const { Version::Free(v); }
+};
+using PendingVersion = std::unique_ptr<Version, FreeVersion>;
+
+// A merged row or derived entry, owned here until the chain takes it.
 struct Txn::InstallRec {
   Table *tb;
   std::string_view key;
   RowNode *n;
-  Version *v;
+  PendingVersion v;
+  uint64_t *timestamp = nullptr;
   bool bucket;  // an insert or delete, which changes the key's bucket
+  bool vacated = false;  // the original secondary entry was removed
 };
 
 // Trim drops versions that no active snapshot can see: it keeps every
@@ -79,45 +89,43 @@ static Version *Trim(Version *v, uint64_t horizon, uint32_t *kept) {
 
 Status Txn::CommitLocked(std::vector<WSlot> &ws) {
   DB *db = db_;
+  if (db->Stopped()) return Code::kClosed;
   uint64_t ts = db->last_.load(std::memory_order_relaxed) + 1;
   if (Status st = Validate(); !st.ok()) return st;
   std::vector<InstallRec> ins;
   ins.reserve(ws.size());
   std::deque<std::string> entry_keys;  // index entry keys, at stable addresses
   FlatMap<RowKey, int, RowKeyHash> entries;  // index entry to its position in ins
-  auto discard = [&] {
-    for (InstallRec &in : ins) Version::Free(in.v);
-  };
-  auto entry = [&](Table *tb, std::string key, Version *v) {
+  bool duplicate = false;
+  auto entry = [&](Table *tb, const std::string &key, Version *image) {
+    PendingVersion v(image);
     RowKey k{tb->id, key};
     if (int *i = entries.Find(k)) {
-      // Within one commit an entry may be both vacated and claimed; the
-      // claim wins.
-      if (!v->tombstone) {
-        Version::Free(ins[*i].v);
-        ins[*i].v = v;
+      // An entry vacated and claimed in the same commit stays claimed.
+      InstallRec &prior = ins[*i];
+      if (v->tombstone) {
+        prior.vacated = true;
       } else {
-        Version::Free(v);
+        if (!prior.v->tombstone) duplicate = true;
+        prior.v = std::move(v);
       }
       return;
     }
-    entry_keys.push_back(std::move(key));
+    entry_keys.push_back(key);
     std::string_view kv = entry_keys.back();
     entries.Insert(RowKey{tb->id, kv}, int(ins.size()));
-    ins.push_back(InstallRec{tb, kv, tb->rows.Get(kv, nullptr), v, true});
+    bool vacated = v->tombstone;
+    ins.push_back(InstallRec{tb, kv, tb->rows.Get(kv, nullptr), std::move(v), nullptr, true, vacated});
   };
   std::string ok, nk;
   for (const WSlot &s : ws) {
     Table *tb = table(s.k.tbl);
     RowNode *n = s.n != nullptr ? s.n : tb->rows.Get(s.k.pk, nullptr);
     Row old;
-    if (n != nullptr) old = n->val.head.load(std::memory_order_relaxed)->row();
+    if (Version *head = Visible(n, ts - 1)) old = head->row();
     Version *v;
-    if (Status st = Merge(tb, s, old, ts, &v); !st.ok()) {
-      discard();
-      return st;
-    }
-    ins.push_back(InstallRec{tb, s.k.pk, n, v, s.w->kind != Kind::kUpdate});
+    if (Status st = Merge(tb, s, old, ts, &v); !st.ok()) return st;
+    ins.push_back(InstallRec{tb, s.k.pk, n, PendingVersion(v), nullptr, s.w->kind != Kind::kUpdate});
     if (s.w->kind == Kind::kUpdate && (v->mask & tb->indexed()) == 0) continue;  // no entry changed
     for (IndexDef *ix : tb->indexes()) {
       if (!old.empty()) ix->EntryKey(old, s.k.pk, &ok);
@@ -131,7 +139,28 @@ Status Txn::CommitLocked(std::vector<WSlot> &ws) {
       }
     }
   }
-  if (on_install) on_install(ts);
+  // Verify final ownership under the lock, after collecting all releases.
+  // Two owners cannot both take one key, even if merged images differ
+  // from the keys checked by the originating statements.
+  if (!bugUniqueNoRead && duplicate) return Code::kConflict;
+  // Reserve every row and bucket before handing off to the writer. If
+  // allocation fails, only empty keys with timestamp zero may remain.
+  for (InstallRec &in : ins) {
+    db->Interleave();
+    if (!bugUniqueNoRead && in.tb->is_index && !in.vacated && in.n) {
+      if (auto *old = Visible(in.n, ts - 1); old && !old->tombstone)
+        return Error{.code = Code::kConflict, .table = in.tb->id, .pk = std::string(in.key), .cols = kExists};
+    }
+    if (!in.n) in.n = in.tb->rows.GetOrInsert(in.key, db->interleave_hook());
+    if (in.bucket) {
+      auto key = in.tb->BucketOf(in.key, db->opts_.bucket_bits);
+      in.timestamp = &in.tb->buckets.GetOrInsert(key, nullptr)->val;
+    }
+  }
+  std::vector<Version *> tails;
+  tails.reserve(ins.size());
+  if (db->opts_.keep_trimmed && db->kept_.size() + ins.size() > db->kept_.capacity())
+    db->kept_.reserve(2 * (db->kept_.size() + ins.size()));
   uint64_t horizon = db->readers_->Horizon(ts - 1);
   if (bugGCEager) horizon = ts - 1;
   if (db->opts_.store != nullptr) {
@@ -140,36 +169,41 @@ Status Txn::CommitLocked(std::vector<WSlot> &ws) {
     size_t bytes = 0;
     for (const InstallRec &in : ins)
       if (!in.tb->is_index) bytes += in.key.size();
+    c.writes.reserve(ws.size());
     c.keys.resize(bytes);
     char *p = c.keys.data();
     for (const InstallRec &in : ins) {
       if (in.tb->is_index) continue;
       if (!in.key.empty()) memcpy(p, in.key.data(), in.key.size());
-      c.writes.push_back(WriteRef{in.tb->id, std::string_view(p, in.key.size()), in.v});
+      c.writes.push_back(WriteRef{in.tb->id, std::string_view(p, in.key.size()), in.v.get()});
       p += in.key.size();
     }
-    db->Enqueue(std::move(c));
+    db->Enqueue(std::move(c), ins.size(), on_install);
+  } else if (on_install) {
+    on_install(ts);
   }
+
+  // The production path cannot allocate or reject after this point.
+  // The simulator can still suspend here, including for crash teardown.
   if (bugPublishEarly) db->last_.store(ts, std::memory_order_release);
-  std::vector<Version *> tails;
   for (InstallRec &in : ins) {
-    db->Interleave();
-    RowNode *n = in.n != nullptr ? in.n : in.tb->rows.GetOrInsert(in.key, db->interleave_hook());
-    Chain &c = n->val;
+    Chain &c = in.n->val;
     Version *prev = c.head.load(std::memory_order_relaxed);
-    if (prev != nullptr && prev->mask == in.v->mask) in.v->run_ts = prev->run_ts;
-    in.v->next.store(prev, std::memory_order_relaxed);
-    c.head.store(in.v, std::memory_order_release);
+    Version *v = in.v.release();
+    if (prev && prev->mask == v->mask) v->run_ts = prev->run_ts;
+    v->next.store(prev, std::memory_order_relaxed);
+    c.head.store(v, std::memory_order_release);
     if (++c.installs >= c.kept) {
       c.installs = 0;
-      if (Version *tail = Trim(in.v, horizon, &c.kept)) tails.push_back(tail);
+      if (Version *tail = Trim(v, horizon, &c.kept)) tails.push_back(tail);
     }
-    if (in.bucket) {
-      in.tb->buckets.GetOrInsert(in.tb->BucketOf(in.key, db->opts_.bucket_bits), nullptr)->val = ts;
-      in.tb->live.fetch_add(in.v->tombstone ? -1 : 1, std::memory_order_relaxed);
+    if (in.timestamp) {
+      *in.timestamp = ts;
+      if (!prev || prev->tombstone != v->tombstone)
+        in.tb->live.fetch_add(v->tombstone ? -1 : 1, std::memory_order_relaxed);
     }
+    db->Interleave();
   }
-  db->Interleave();
   db->last_.store(ts, std::memory_order_release);
   serial_ = ts;
   db->Retire(ts, tails);
@@ -201,9 +235,8 @@ Status Txn::Validate() {
 Status Txn::Merge(Table *tb, const WSlot &s, Row old, uint64_t ts, Version **out) {
   const Write *w = s.w;
   ColMask checks = 0;
-  Version *v = nullptr;
+  PendingVersion v;
   auto violated = [&](std::string check) -> Status {
-    if (v != nullptr) Version::Free(v);
     return Error{.code = Code::kConstraint, .table = tb->id, .pk = std::string(s.k.pk), .check = std::move(check),
                  .after_ts = ts - 1};
   };
@@ -213,7 +246,7 @@ Status Txn::Merge(Table *tb, const WSlot &s, Row old, uint64_t ts, Version **out
       return {};
     case Kind::kInsert: {
       Row row(w->vals, w->width);
-      v = Version::Make(ts, tb->all | kExists, &row);
+      v.reset(Version::Make(ts, tb->all | kExists, &row));
       checks = tb->all;
       break;
     }
@@ -228,7 +261,7 @@ Status Txn::Merge(Table *tb, const WSlot &s, Row old, uint64_t ts, Version **out
       });
       if (err != Code::kOk) return violated(Error{.code = err}.Message());
       Row r(row, tb->width);
-      v = Version::Make(ts, w->set | w->delta, &r);
+      v.reset(Version::Make(ts, w->set | w->delta, &r));
       checks = v->mask;
       if (bugCheckSkipDelta && w->set == 0) checks = 0;
       break;
@@ -238,7 +271,7 @@ Status Txn::Merge(Table *tb, const WSlot &s, Row old, uint64_t ts, Version **out
     return violated("row size limit");
   for (const Check &c : tb->checks)
     if ((c.cols & checks) != 0 && !c.ok(v->row())) return violated(c.name);
-  *out = v;
+  *out = v.release();
   return {};
 }
 

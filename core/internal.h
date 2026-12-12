@@ -100,11 +100,9 @@ struct DB::Durability {
   size_t last_batch = 0;      // commits in the latest flush
   int64_t last_flush_ns = 0;  // how long its write and sync took, when gather and now are set
   uint64_t durable = 0;  // every commit at or below is synced
-  bool closed = false;
-  bool failed = false;  // a write or sync failed; the process must stop
   // limbo holds chains trimmed by the commit at the paired ts, freed once
   // the writer has persisted every version in them.
-  std::deque<std::pair<uint64_t, Version *>> limbo;
+  std::vector<std::pair<uint64_t, Version *>> limbo;
 };
 
 }  // namespace celltnx

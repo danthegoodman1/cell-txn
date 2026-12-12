@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="544" viewBox="0 0 960 544" font-family="Arial, sans-serif">
+<title>Successful commits per second</title>
+<rect x="1" y="1" width="958" height="542" rx="14" fill="#0d1117" stroke="#303b47"/>
+<text x="28.0" y="45" fill="#f0f6fc" font-size="27" font-weight="700" text-anchor="start">Successful commits per second</text>
+<text x="932.0" y="43" fill="#a4b2c0" font-size="18" font-weight="400" text-anchor="end">128 clients  ·  SERIALIZABLE</text>
+<text x="28.0" y="75" fill="#a4b2c0" font-size="16" font-weight="400" text-anchor="start">MySQL 8.4.13   ·   EC2 i7i.12xlarge   ·   Instance-store NVMe   ·   Sync on commit</text>
+<text x="28.0" y="121" fill="#a4b2c0" font-size="16" font-weight="700" text-anchor="start">Workload</text>
+<text x="376.0" y="121" fill="#a4b2c0" font-size="16" font-weight="700" text-anchor="end">InnoDB</text>
+<text x="490.0" y="121" fill="#58a6ff" font-size="16" font-weight="700" text-anchor="end">celltnx</text>
+<text x="932.0" y="121" fill="#a4b2c0" font-size="16" font-weight="400" text-anchor="end">celltnx ÷ InnoDB   ·   log scale</text>
+<line x1="28.0" y1="136.0" x2="932.0" y2="136.0" stroke="#303b47" stroke-width="1"/>
+<line x1="550.0" y1="136.0" x2="550.0" y2="490.0" stroke="#a4b2c0" stroke-width="1"/>
+<text x="550.0" y="516" fill="#a4b2c0" font-size="15" font-weight="400" text-anchor="middle">1×</text>
+<line x1="595.0" y1="136.0" x2="595.0" y2="490.0" stroke="#303b47" stroke-width="1"/>
+<text x="595.0" y="516" fill="#a4b2c0" font-size="15" font-weight="400" text-anchor="middle">2×</text>
+<line x1="654.5" y1="136.0" x2="654.5" y2="490.0" stroke="#303b47" stroke-width="1"/>
+<text x="654.5" y="516" fill="#a4b2c0" font-size="15" font-weight="400" text-anchor="middle">5×</text>
+<line x1="699.5" y1="136.0" x2="699.5" y2="490.0" stroke="#303b47" stroke-width="1"/>
+<text x="699.5" y="516" fill="#a4b2c0" font-size="15" font-weight="400" text-anchor="middle">10×</text>
+<line x1="744.5" y1="136.0" x2="744.5" y2="490.0" stroke="#303b47" stroke-width="1"/>
+<text x="744.5" y="516" fill="#a4b2c0" font-size="15" font-weight="400" text-anchor="middle">20×</text>
+<line x1="804.0" y1="136.0" x2="804.0" y2="490.0" stroke="#303b47" stroke-width="1"/>
+<text x="804.0" y="516" fill="#a4b2c0" font-size="15" font-weight="400" text-anchor="middle">50×</text>
+<line x1="849.0" y1="136.0" x2="849.0" y2="490.0" stroke="#303b47" stroke-width="1"/>
+<text x="849.0" y="516" fill="#a4b2c0" font-size="15" font-weight="400" text-anchor="middle">100×</text>
+<text x="28.0" y="165" fill="#f0f6fc" font-size="17" font-weight="400" text-anchor="start">One hot account</text>
+<text x="376.0" y="165" fill="#a4b2c0" font-size="18" font-weight="400" text-anchor="end">1,660</text>
+<text x="490.0" y="165" fill="#58a6ff" font-size="18" font-weight="700" text-anchor="end">72,103</text>
+<line x1="550.0" y1="159.0" x2="794.8" y2="159.0" stroke="#58a6ff" stroke-width="4"/>
+<circle cx="794.8" cy="159.0" r="6" fill="#58a6ff" stroke="#0d1117"/>
+<text x="932.0" y="165" fill="#f0f6fc" font-size="18" font-weight="700" text-anchor="end">43.4×</text>
+<text x="28.0" y="209" fill="#f0f6fc" font-size="17" font-weight="400" text-anchor="start">One hot account, 1 ms pauses</text>
+<text x="376.0" y="209" fill="#a4b2c0" font-size="18" font-weight="400" text-anchor="end">325</text>
+<text x="490.0" y="209" fill="#58a6ff" font-size="18" font-weight="700" text-anchor="end">31,268</text>
+<line x1="550.0" y1="203.0" x2="846.4" y2="203.0" stroke="#58a6ff" stroke-width="4"/>
+<circle cx="846.4" cy="203.0" r="6" fill="#58a6ff" stroke="#0d1117"/>
+<text x="932.0" y="209" fill="#f0f6fc" font-size="18" font-weight="700" text-anchor="end">96.1×</text>
+<text x="28.0" y="253" fill="#f0f6fc" font-size="17" font-weight="400" text-anchor="start">Ten hot accounts</text>
+<text x="376.0" y="253" fill="#a4b2c0" font-size="18" font-weight="400" text-anchor="end">36,518</text>
+<text x="490.0" y="253" fill="#58a6ff" font-size="18" font-weight="700" text-anchor="end">72,628</text>
+<line x1="550.0" y1="247.0" x2="594.6" y2="247.0" stroke="#58a6ff" stroke-width="4"/>
+<circle cx="594.6" cy="247.0" r="6" fill="#58a6ff" stroke="#0d1117"/>
+<text x="932.0" y="253" fill="#f0f6fc" font-size="18" font-weight="700" text-anchor="end">1.99×</text>
+<text x="28.0" y="297" fill="#f0f6fc" font-size="17" font-weight="400" text-anchor="start">Uniform transfers</text>
+<text x="376.0" y="297" fill="#a4b2c0" font-size="18" font-weight="400" text-anchor="end">63,592</text>
+<text x="490.0" y="297" fill="#58a6ff" font-size="18" font-weight="700" text-anchor="end">71,004</text>
+<line x1="550.0" y1="291.0" x2="557.2" y2="291.0" stroke="#58a6ff" stroke-width="4"/>
+<circle cx="557.2" cy="291.0" r="6" fill="#58a6ff" stroke="#0d1117"/>
+<text x="932.0" y="297" fill="#f0f6fc" font-size="18" font-weight="700" text-anchor="end">1.12×</text>
+<text x="28.0" y="341" fill="#f0f6fc" font-size="17" font-weight="400" text-anchor="start">TPC-C, 1 warehouse</text>
+<text x="376.0" y="341" fill="#a4b2c0" font-size="18" font-weight="400" text-anchor="end">741</text>
+<text x="490.0" y="341" fill="#58a6ff" font-size="18" font-weight="700" text-anchor="end">5,353</text>
+<line x1="550.0" y1="335.0" x2="678.4" y2="335.0" stroke="#58a6ff" stroke-width="4"/>
+<circle cx="678.4" cy="335.0" r="6" fill="#58a6ff" stroke="#0d1117"/>
+<text x="932.0" y="341" fill="#f0f6fc" font-size="18" font-weight="700" text-anchor="end">7.2×</text>
+<text x="28.0" y="385" fill="#f0f6fc" font-size="17" font-weight="400" text-anchor="start">TPC-C, 4 warehouses</text>
+<text x="376.0" y="385" fill="#a4b2c0" font-size="18" font-weight="400" text-anchor="end">3,498</text>
+<text x="490.0" y="385" fill="#58a6ff" font-size="18" font-weight="700" text-anchor="end">8,380</text>
+<line x1="550.0" y1="379.0" x2="606.7" y2="379.0" stroke="#58a6ff" stroke-width="4"/>
+<circle cx="606.7" cy="379.0" r="6" fill="#58a6ff" stroke="#0d1117"/>
+<text x="932.0" y="385" fill="#f0f6fc" font-size="18" font-weight="700" text-anchor="end">2.4×</text>
+<text x="28.0" y="429" fill="#f0f6fc" font-size="17" font-weight="400" text-anchor="start">Users, heavy skew</text>
+<text x="376.0" y="429" fill="#a4b2c0" font-size="18" font-weight="400" text-anchor="end">41,535</text>
+<text x="490.0" y="429" fill="#58a6ff" font-size="18" font-weight="700" text-anchor="end">110,749</text>
+<line x1="550.0" y1="423.0" x2="613.7" y2="423.0" stroke="#58a6ff" stroke-width="4"/>
+<circle cx="613.7" cy="423.0" r="6" fill="#58a6ff" stroke="#0d1117"/>
+<text x="932.0" y="429" fill="#f0f6fc" font-size="18" font-weight="700" text-anchor="end">2.7×</text>
+<text x="28.0" y="473" fill="#f0f6fc" font-size="17" font-weight="400" text-anchor="start">Users, mild skew</text>
+<text x="376.0" y="473" fill="#a4b2c0" font-size="18" font-weight="400" text-anchor="end">115,416</text>
+<text x="490.0" y="473" fill="#58a6ff" font-size="18" font-weight="700" text-anchor="end">130,630</text>
+<line x1="550.0" y1="467.0" x2="558.0" y2="467.0" stroke="#58a6ff" stroke-width="4"/>
+<circle cx="558.0" cy="467.0" r="6" fill="#58a6ff" stroke="#0d1117"/>
+<text x="932.0" y="473" fill="#f0f6fc" font-size="18" font-weight="700" text-anchor="end">1.13×</text>
+</svg>

@@ -91,16 +91,20 @@ struct Value {
 
 using Row = std::span<const Value>;
 
-// EncodedSize is a row's size in the canonical encoding that row-size
-// limits measure: a type byte per value, 8 bytes per number, and a 4-byte
-// length plus the bytes per string.
+// EncodedSize counts the durable row image, including its column count,
+// type tags and varint string lengths. The store tests compare it byte for
+// byte with the encoder, including at varint boundaries.
+inline size_t VarintSize(uint64_t x) {
+  return 1 + (std::bit_width(x | 1) - 1) / 7;
+}
+
 inline size_t EncodedSize(Row row) {
-  size_t n = 0;
+  size_t n = VarintSize(row.size());
   for (const Value &v : row) {
-    n += 1;
+    n++;
     if (v.type == Type::kString)
-      n += 4 + v.len;
-    else if (v.type != Type::kNull)
+      n += VarintSize(v.len) + v.len;
+    else if (!v.null())
       n += 8;
   }
   return n;

@@ -10,6 +10,7 @@
 #include <cstring>
 #include <functional>
 #include <new>
+#include <optional>
 #include <string_view>
 
 #include "bugs.h"
@@ -108,6 +109,18 @@ class Skiplist {
       if (bugSeekReload) return x->next(0).load(std::memory_order_acquire);
     }
     return n;
+  }
+
+  // Last node strictly below the bound, or the last node if unbounded.
+  N *Before(std::optional<std::string_view> bound) const {
+    N *x = head_;
+    for (int i = kMaxLevel - 1; i >= 0; i--) {
+      while (N *n = x->next(i).load(std::memory_order_acquire)) {
+        if (bound && n->key() >= *bound) break;
+        x = n;
+      }
+    }
+    return x == head_ ? nullptr : x;
   }
 
   N *Get(std::string_view k, Hook interleave) const {
